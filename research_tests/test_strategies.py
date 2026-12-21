@@ -6,8 +6,8 @@ from quantmind_research.strategies import strategy
 from test_accounting import run
 
 
-def rule(name, units="2"):
-    return strategy({"rule": name, "parameters": {"units": units}})
+def rule(name, units="2", *, lot=D(1)):
+    return strategy({"rule": name, "parameters": {"units": units}}, lot=lot)
 
 
 def bars(values):
@@ -24,7 +24,7 @@ def test_exact_statistics():
 
 
 def test_fractional_lot_and_terminal_mark():
-    log = simulate(bars([100, 110, 120, 140, 80]), rule("hold", "0.125"),
+    log = simulate(bars([100, 110, 120, 140, 80]), rule("hold", "0.125", lot=D("0.001")),
                    Account(D(1000)), lot=D("0.001"))
     stats = metrics(log, D(1000))
     assert stats["terminal_units"] == D("0.125")

@@ -26,7 +26,7 @@ def test_holiday_and_early_close():
 def test_spot_schedule_and_ties():
     data = load("spot")
     bars = validate(data)
-    log = simulate(bars[:5], rule("hold", "0.02"), Account(D(1000)), lot=D("0.001"))
+    log = simulate(bars[:5], rule("hold", "0.02", lot=D("0.001")), Account(D(1000)), lot=D("0.001"))
     assert bars[2].available == bars[3].opening
     assert log["fills"][0]["time"] == bars[4].opening
     for key in ("bars", "sessions"):

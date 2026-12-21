@@ -113,5 +113,11 @@ def inputs(config_raw, snapshot_raw):
     count = window["warmup"]
     require(type(count) is int and 0 <= count <= min(2, start) and start <= end,
             "Invalid chronological window")
-    require(config["rule"] != "fixture" or count == 0, "Fixture cannot warm up")
+    if config["rule"] == "fixture":
+        require(count == 0, "Fixture cannot warm up")
+    elif config["rule"] in ("cash", "hold", "sma3"):
+        require(count == 2, "Comparison rules require two warm-up closes")
+        # The last open bounds all possible fills, including equal-time spot bars.
+        require(bars[end].opening > bars[start].available,
+                "No eligible open after the first scored decision")
     return config, snapshot, bars[start-count:end+1]

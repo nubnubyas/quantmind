@@ -58,7 +58,9 @@ def environment():
 def calculate(raw, snapshot):
     config, data, bars = inputs(raw, snapshot)
     account = Account(D(config["cash"]))
-    log = simulate(bars, strategy(config), account, lot=D(data["instrument"]["lot"]),
+    lot = D(data["instrument"]["lot"])
+    rule = strategy(config, lot=lot)
+    log = simulate(bars, rule, account, lot=lot,
                    fee=D(config["fee"]), slippage_bps=D(config["slippage_bps"]),
                    warmup=config["window"]["warmup"])
     return log, metrics(log, D(config["cash"]))

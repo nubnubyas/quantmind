@@ -1,6 +1,6 @@
 # Phase 1 · Offline synthetic research
 
-**Status — ready for independent review.** The source used for the examples is 244d18a, based on main at 6ef45b2. This is a small reference simulator, not a trading system. All dates, prices, instruments, actions and schedules are synthetic. Neither performance inference nor production readiness follows from these tests.
+**Status — ready for independent review.** The original examples were generated at 244d18a. See the [corrective pass](#comparison-contract-corrective-pass) for updated eligibility, validation and replay evidence. This is a small reference simulator, not a trading system. All dates, prices, instruments, actions and schedules are synthetic. Neither performance inference nor production readiness follows from these tests.
 
 ## Reproduce the accounting case
 
@@ -63,9 +63,9 @@ Ratios are fractions rounded to 12 decimal places half-even. Cash and notionals 
 
 [strategies.py](../../quantmind_research/strategies.py) uses a fixed three-close window. Cash never trades. Hold requests the reference quantity at the first eligible decision. SMA requests that quantity when three times the latest close exceeds the trailing three-close sum, otherwise zero. Equality is flat. Post-entry splits scale the reference quantity. There is no fitting, parameter search, holdout feedback or model selection.
 
-Each 12-session synthetic series has two overlapping rolling windows (one-based sessions 3–6 and 5–8) and a separate holdout (9–12). Each starts at $1,000, flat, no outstanding requests or fees, with two earlier closes for indicators only. No warm-up decisions, fills or performance samples. The first scored close is the first common decision time. Four scored closes per window. Each end expires pending instructions and marks remaining positions, with no cash carry to the next run. The rolling results overlap and must not be compounded. The holdout is a mechanical illustration, not statistical evidence.
+Each 12-session synthetic series has two overlapping rolling windows (one-based sessions 3–6 and 5–8) and a separate holdout (9–12). Each starts at $1,000, flat, no outstanding requests or fees, with two earlier closes for indicators only. No warm-up decisions, fills or performance samples. The first scored close becomes the common decision point at its availability timestamp. Four scored closes per window. Each end expires pending instructions and marks remaining positions, with no cash carry to the next run. The rolling results overlap and must not be compounded. The holdout is a mechanical illustration, not statistical evidence.
 
-[All 18 summaries](../../examples/research/windows.json) record three fixed rules × three windows × two instruments. Use the corresponding filename under fixtures/research as the config. Common settings are $1 per fill and zero slippage. ETF uses two whole units. Spot uses 0.02 units at 0.001 increments. Prices are deliberately related across instruments. Examples demonstrate mechanics only.
+[All 18 summaries](../../examples/research/windows.json) record three fixed rules × three windows × two instruments. Use the corresponding filename under fixtures/research as the config. Common settings are $1 per fill and zero slippage. ETF uses two whole units. Spot uses 0.02 units at 0.001 increments. Prices are deliberately related across instruments. The 18 replays demonstrate reproducibility. Only the separate accounting fixture has been independently hand-reconciled.
 
 | Shipped replay | Observation |
 |---|---|
@@ -76,7 +76,7 @@ Each 12-session synthetic series has two overlapping rolling windows (one-based 
 
 [artifacts.py](../../quantmind_research/artifacts.py) copies config and input bytes and emits decisions, orders, fills and ledger Parquet tables, summary JSON and a run-v1 manifest. Integer event IDs are sequential across tables. Row order follows simulation order. Decimal fields are exact base-ten strings without redundant trailing fractional zeros. Canonical SHA-256 covers sorted-key compact JSON of all logical rows and metrics, including ordered arrays. Separate file digests cover stored bytes. Verification checks all seven data files, recomputes results, reads the actual Parquet rows and compares both canonical content and digest. Output paths, Git revision, dirty flag, Python and PyArrow versions are outside numerical comparison.
 
-Source fingerprinting hashes a sorted mapping of package Python filenames to their actual byte hashes, including uncommitted or untracked edits. Git metadata is optional and limited to the package for the dirty flag. Without local Git metadata or executable the revision and flag are null. This is not a full environment or repository fingerprint. Verification requires identical research source bytes. The shipped examples reference the implementation commit before the documentation and evidence commit. The manifest is unsigned. Hashes detect inconsistent content, not authenticity, trusted provenance or deliberate replacement of an entire consistent bundle. Use trusted local inputs and artifacts.
+Source fingerprinting hashes a sorted mapping of package Python filenames to their actual byte hashes, including uncommitted or untracked edits. Git metadata is optional and limited to the package for the dirty flag. Without local Git metadata or executable the revision and flag are null. This is not a full environment or repository fingerprint. Verification requires identical research source bytes. Each manifest records the exact package fingerprint separately from the checkout revision and dirty flag. The manifest is unsigned. Hashes detect inconsistent content, not authenticity, trusted provenance or deliberate replacement of an entire consistent bundle. Use trusted local inputs and artifacts.
 
 ## Verification record
 
@@ -100,3 +100,39 @@ git diff --cached --check
 ```
 
 [Phase 0 limitations](PHASE_0_REPORT.md) remain in force. This work introduces no real data, broker adapters, optimisation, paper trading, live trading or model execution. No QuantLearning files were changed. Stop for independent review.
+
+## Comparison contract corrective pass
+
+**Both findings confirmed on a04144d and corrected.** The new tests in research_tests/test_comparison_contract.py gave 16 failures and two passes before the corrections. The valid minimum windows already shared timing. The other cases exposed missing admission checks.
+
+### Common eligibility
+
+In a two-session ETF window, zero historical closes gave hold no decision, and one historical close gave it only a terminal request. Two prior closes allow a first scored decision but still cannot guarantee a later opening. For instance, the second opening of a two-session spot window coincides with first-close availability.
+
+[data.inputs](../../quantmind_research/data.py) now requires exactly two historical observations for cash, hold and SMA3. The final scheduled opening must be strictly later than the availability of the first scored close. Since openings increase, this is equivalent to requiring at least one eligible opening. The supplied schedules need at least two scored ETF sessions or three scored spot sessions. Delayed publication can require more. A valid opportunity does not guarantee a signal or an affordable fill. Both rules still require three visible closes. The accounting fixture alone keeps zero warm-up.
+
+### Reference units
+
+With the first two scored sessions of ETF roll 2, the SMA emitted two zero targets. The old runtime check therefore saw no off-grid target even with 0.5 reference shares. [artifacts.calculate](../../quantmind_research/artifacts.py) now passes the same instrument lot to [strategy construction](../../quantmind_research/strategies.py) and simulation. All comparison rules, including the cash control, require positive reference units divisible by the lot. The flat-path regression checks that simulation is never called. Invalid spot units are also covered. Runtime order checks and split residual handling remain in effect.
+
+### Verification
+
+CPython 3.12.12, PyArrow 26.0.1 and pytest 9.2.0. The initial corrected suite passed 61 cases and rejected the old example source fingerprint as intended. Regeneration in fresh directories preserved every stored data-file hash and canonical numerical hash. Only manifests changed. The complete suite then passed 62 tests with no skips. All 18 published summaries matched. These are repeatability checks, not 18 independent validations of the financial calculations.
+
+```sh
+python -m pytest -p no:cacheprovider -q research_tests/test_comparison_contract.py --tb=short
+python -m pytest -p no:cacheprovider -q research_tests --tb=short
+for bundle in examples/research/*/; do
+    python -m quantmind_research verify "$bundle"
+done
+```
+
+### Deferred before expanding the research scope
+
+- Hand-reconcile one complete SMA experiment and one fractional spot experiment before real-data research.
+- Perturb future prices across additional decision, execution and window boundaries.
+- Add an independent drawdown path with multiple peaks and recoveries.
+- Extend source fingerprint coverage if nested modules or external strategies are introduced.
+- Validate sessions against a trusted exchange calendar when real-data support is considered.
+
+Final checkout verification used the working tree at a04144d with the research changes present (dirty=true). The preceding full-suite command passed all 62 tests with zero failures and zero skips. Each bundle was regenerated with the CLI using a fresh directory, then verified against its stored source fingerprint and replayed with the commands above. Accounting finished at $994, ETF roll 1 SMA at $994 and spot roll 1 hold at $989 in marked equity. For each bundle the seven data-file hashes and canonical numerical hash matched a04144d. Only the three manifests required replacement. The expected ledger was checked byte-for-byte with `git show a04144d:fixtures/research/expected.json | cmp - fixtures/research/expected.json` and was unchanged.
