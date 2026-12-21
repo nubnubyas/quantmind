@@ -65,7 +65,9 @@ class MetricsReport:
     by_scenario: dict[str, dict] = field(default_factory=dict)
     by_difficulty: dict[str, dict] = field(default_factory=dict)
     by_evaluator: dict[str, dict] = field(default_factory=dict)
-    code_exec_rate: float = 0.0
+    code_syntax_pass_rate: float | None = None
+    code_runtime: str = "not evaluated"
+    financial_correctness: str = "not evaluated"
     citation_rate: float = 0.0
     cross_domain_route_accuracy: float = 0.0
     graceful_decline_rate: float = 0.0
@@ -77,16 +79,8 @@ class MetricsReport:
         total = len(results)
         passed = sum(1 for item in results if _item_passed(item))
 
-        s2_code = [
-            ev
-            for item in results
-            if item.scenario == "S2"
-            for ev in item.evals
-            if ev.evaluator == "code"
-        ]
-        code_exec_rate = (
-            sum(1 for ev in s2_code if ev.passed) / len(s2_code) if s2_code else 0.0
-        )
+        code = [ev for item in results for ev in item.evals if ev.evaluator == "code"]
+        syntax_rate = sum(ev.passed for ev in code) / len(code) if code else None
 
         citation_evals = [ev for item in results for ev in item.evals if ev.evaluator == "citation"]
         citation_rate = (
@@ -120,7 +114,7 @@ class MetricsReport:
             by_scenario=_group_rate(results, lambda item: item.scenario),
             by_difficulty=_group_rate(results, lambda item: item.difficulty),
             by_evaluator=_evaluator_stats(results),
-            code_exec_rate=code_exec_rate,
+            code_syntax_pass_rate=syntax_rate,
             citation_rate=citation_rate,
             cross_domain_route_accuracy=cross_domain_route_accuracy,
             graceful_decline_rate=graceful_decline_rate,
@@ -179,7 +173,10 @@ class MetricsReport:
             [
                 "",
                 "## Special Metrics",
-                f"- Code execution rate (S2): {self.code_exec_rate:.2f}",
+                ("- Python syntax pass rate: N/A" if self.code_syntax_pass_rate is None
+                 else f"- Python syntax pass rate: {self.code_syntax_pass_rate:.2%}"),
+                f"- Code runtime: {self.code_runtime}",
+                f"- Financial correctness: {self.financial_correctness}",
                 f"- Citation presence rate: {self.citation_rate:.2f}",
                 f"- Cross-domain route accuracy (S9): {self.cross_domain_route_accuracy:.2f}",
                 f"- Graceful decline rate: {self.graceful_decline_rate:.2f}",

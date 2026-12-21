@@ -106,7 +106,8 @@ def merge_results(state: AgentState) -> dict:
 
     parts: list[str] = []
     for mode, out in outputs.items():
-        if out.get("result") and (not out.get("error") or mode == "codegen"):
+        if out.get("result") and (not out.get("error") or mode == "codegen"
+                                  or out["error"] == "low_confidence"):
             parts.append(f"## {mode.upper()}\n\n{out['result']}")
 
     combined = "\n\n---\n\n".join(parts)

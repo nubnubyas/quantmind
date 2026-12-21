@@ -136,30 +136,14 @@ class CodeEvaluator:
         sandbox_result: SandboxResult | None,
     ) -> EvalResult:
         blocks = _extract_python_blocks(response or "")
-        if not blocks:
-            return EvalResult(
-                evaluator="code",
-                passed=False,
-                score=0.0,
-                reason="No python code block found in response",
-            )
-
-        syntax_ok = bool(blocks) and all(self._syntax_ok(block) for block in blocks)
-        if syntax_ok:
-            return EvalResult(
-                evaluator="code",
-                passed=True,
-                score=0.5,
-                reason="Syntax check passed (no sandbox result)",
-                details={"phase": "syntax"},
-            )
-
+        passed = bool(blocks) and all(block.strip() and self._syntax_ok(block) for block in blocks)
         return EvalResult(
             evaluator="code",
-            passed=False,
-            score=0.0,
-            reason="Syntax error in extracted python code",
-            details={"blocks_found": len(blocks)},
+            passed=passed,
+            score=0.5 if passed else 0.0,
+            reason=("Python syntax parsed" if passed else "Missing, empty or invalid Python block"),
+            details={"phase": "syntax", "blocks_found": len(blocks),
+                     "runtime": "not evaluated", "financial_correctness": "not evaluated"},
         )
 
     @staticmethod

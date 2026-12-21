@@ -222,10 +222,10 @@ def compile_research_subgraph(
 
     def route_after_depth(
         state: AgentState,
-    ) -> Literal["fetch_more", "synthesize_answer"]:
+    ) -> Literal["fetch_more", "synthesize_answer", "graceful_decline"]:
         retrieved = state.get("retrieved") or []
         if not retrieved:
-            return "fetch_more"
+            return "graceful_decline"
         if state.get("depth_expanded"):
             return "synthesize_answer"
         top_score = retrieved[0].fusion_score
@@ -367,34 +367,16 @@ def compile_research_subgraph(
         }
 
     def graceful_decline(state: AgentState) -> dict:
-        user_text = last_user_text(state)
-        intent = state.get("query_intent")
-        result = llm_client.chat(
-            [
-                {
-                    "role": "system",
-                    "content": (
-                        "Retrieval confidence was too low. Respond in Chinese. "
-                        "Say information is insufficient and give exactly 3 suggested "
-                        "research directions the user could try."
-                    ),
-                },
-                {
-                    "role": "user",
-                    "content": f"Query: {user_text}\nIntent: {intent}",
-                },
-            ]
+        # Low evidence must be safe to report even when a provider is unavailable.
+        final = (
+            "Insufficient evidence. No reliable sources were retrieved. "
+            "Try broader keywords, check the paper collection, or provide a source.\n"
+            "证据不足。请尝试更宽泛的关键词、检查论文库或提供相关来源。"
         )
-        subgraph_output: SubgraphOutput = {
-            "mode": "research",
-            "result": result.text,
-            "citations": [],
-            "error": "low_confidence",
+        output: SubgraphOutput = {
+            "mode": "research", "result": final, "citations": [], "error": "low_confidence"
         }
-        return {
-            "final_response": result.text,
-            "subgraph_outputs": {"research": subgraph_output},
-        }
+        return {"final_response": final, "citations": [], "subgraph_outputs": {"research": output}}
 
     builder = StateGraph(AgentState)
     builder.add_node("parse_query", parse_query)

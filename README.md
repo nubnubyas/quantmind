@@ -53,3 +53,11 @@ Database tests ignore POSTGRES_URL. Only set QUANTMIND_TEST_DATABASE_URL for a d
 ## License
 
 MIT
+
+## Phase 0 review notes
+
+**Credential rotation.** The checkpoint namespace is an HMAC over the configured owner and public thread ID, keyed by QUANTMIND_LOCAL_TOKEN. A different token selects a different namespace even with the same owner, thread and SQLite file. Previous conversations remain on disk but are inaccessible under the new credential. An old pending confirmation returns 409. Treat rotation as starting fresh. Keep an appropriately protected backup only if retention is intended. Never re-enable a compromised credential to restore access. This is a local prototype limitation. A future requirement for continuity would justify a separate persistent namespace secret and a reviewed conversion of old keys.
+
+**Benchmark interpretation.** A code score of 0.5 means every extracted Python block is nonempty and parses. A score of 0 means absent, empty or invalid code. Neither score estimates profitability or execution success. Runtime and financial correctness are not evaluated. The aggregate field is now code_syntax_pass_rate across code evaluations, or null when none ran. The old code_exec_rate label was inaccurate. The evaluation CLI uses private volatile memory and checkpoints, reads the configured research index and writes local report files.
+
+**Deployment.** Compose and the API base image now use immutable registry digests. Review image updates explicitly, including compatibility with existing volumes. The container build and runtime still need verification. For the opt-in PostgreSQL sentinel check, see the [corrective test procedure](docs/reports/PHASE_0_REPORT.md#independent-review-follow-up).

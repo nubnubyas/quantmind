@@ -12,3 +12,7 @@ def configure_tracing() -> None:
     for key in ("LANGSMITH_TRACING", "LANGCHAIN_TRACING_V2", "LANGCHAIN_TRACING",
                 "LANGSMITH_TRACING_V2"):
         os.environ[key] = "true" if enabled else "false"
+
+    # The SDK caches earlier reads, including those from legacy settings.
+    from langsmith.utils import get_env_var
+    get_env_var.cache_clear()

@@ -24,6 +24,7 @@ os.environ.setdefault("LANGSMITH_PROJECT", "quantmind")
 os.environ.setdefault("LANGSMITH_ENDPOINT", "https://apac.api.smith.langchain.com")
 
 from langgraph.checkpoint.sqlite import SqliteSaver
+from langgraph.store.memory import InMemoryStore
 
 from src.agents.codegen_agent import compile_codegen_subgraph
 from src.agents.interview_agent import compile_interview_subgraph
@@ -78,7 +79,7 @@ def main() -> None:
     with SqliteSaver.from_conn_string(":memory:") as checkpointer:
         vector_store = VectorStore()
         llm_client = LLMClient()
-        memory = UserMemory()
+        memory = UserMemory(store=InMemoryStore())
 
         research = compile_research_subgraph(vector_store, llm_client)
         codegen = compile_codegen_subgraph(llm_client)

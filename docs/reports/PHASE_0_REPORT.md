@@ -194,3 +194,129 @@ git diff --cached --stat
 git status --short -uall
 git log -1 --oneline
 ```
+
+## Independent review follow-up
+
+**Baseline** — review/quantmind-phase-0 at 30b0aa0. This section supersedes the earlier verification totals and code metric description. Changes remain local pending review. The earlier results above describe the original implementation.
+
+**Result** — 139 passed, 4 skipped, 0 failed, 0 deselected in 19.67 s. The fixed Backtrader example passed in a separate existing environment, leaving three credential-dependent parser tests unverified. Seven new tests are in tests/unit/test_followup.py. No quantitative infrastructure, new agents, authentication redesign, application DB migration, trading, QuantLearning changes, commits, pushes or merges.
+
+| Review question | Classification | Decision and evidence |
+|---|---|---|
+| Does empty retrieval loop? | Disproved | The compiled baseline exited in six nodes. The original condition was unreachable for empty results. |
+| Can a decline depend on another model call? | Fixed | A deterministic bilingual message replaces the extra provider request. An empty depth input now declines defensively. Fan-out keeps the decline visible. |
+| Does generated code reach a runner? | Disproved for inspected workflows | Source inventory and fail-on-call probes found zero runner calls and zero child process launches. Direct developer helpers remain capable of executing arbitrary strings. |
+| Are fan-out restart and race tests missing? | Fixed | A durable journal, reopened SQLite checkpoint and overlapping HTTP requests cover the gap. Baseline passed without a lock change. |
+| Are permanent rows protected? | Confirmed | Three independent public tables retained their sentinel rows across temporary fixture writes, a session commit and teardown. |
+| Does the evaluation CLI write to application memory? | Disproved for the default graph | No persistent memory store was wired in the original CLI. Explicitly injected a fresh volatile store to remove dependence on ambient context. |
+| Does credential rotation hide history? | Accepted limitation | The regression reproduces the old pending confirmation becoming unreachable. No migration or deletion. |
+| Does the code metric measure execution? | Fixed | The old label was misleading. The score and aggregate now describe syntax only. Runtime and financial correctness are explicitly unevaluated. |
+| Are images mutable? | Fixed | Pinned three Docker Hub manifest digests. Compose configuration passes. |
+| Can the image start? | Blocked | Docker Desktop daemon unavailable. No image build, startup or container integration result. |
+| Does tracing default off at the transport? | Confirmed | The real LangSmith SDK produced zero intercepted requests with export off and a run POST in the explicit opt-in control. Cached legacy environment lookups are cleared. |
+
+### Reproduction and coverage
+
+**Retrieval.** The first test ran against the original compiled graph with a store returning [] on every search, the actual web tool disabled, and only the intent and response provider simulated. The recorded sequence was parse_query → hybrid_search → check_confidence → web_search → check_web_results → graceful_decline. One vector call and zero DuckDuckGo client constructions. In src/agents/research_agent.py:186–218 empty hits yield confidence 0, below 0.5. With no fallback hits, route_after_web selects decline before decide_depth. The graph edges at the end of compile_research_subgraph terminate there. The regression imposes a recursion limit of 10 and now disallows the second model call. A nonempty shallow response still allows a single depth expansion per request, separately from verification retries. src/agents/supervisor.py:102–115 includes low-confidence messages in mixed responses.
+
+**Checkpointing.** test_interrupted_fanout_and_reopen runs a real compiled parent and codegen branch with a fake model and a compiled sibling performing a deliberately non-idempotent insert into a separate SQLite journal. The write committed before the interruption. After closing and reopening the checkpointer and recompiling, the original interrupt resumed, both outputs appeared once, and the journal still had one row. The parser and generator each ran once. A separate automatic evaluation produced exactly one more row. This verifies a completed sibling’s replay semantics, not general exactly-once delivery if a process crashes between a write and checkpoint commit.
+
+test_same_thread_chat_and_resume exercises src/api/main.py:102–137. An active confirmation rejects new chat. A temporarily changed token cannot resume that confirmation. With the original synthetic test token restored, a controlled slow generation overlaps duplicate resume and new chat. The first resume completes, the stale request returns 409 and the next turn obtains a distinct interrupt. Two journal rows and one generation remain. This supports the existing single-process lock. No cross-worker guarantee. Token rotation changes the keyed namespace and leaves plaintext checkpoint data behind. Accept a fresh start for now. Separate stable namespace material would require key management and a deliberate conversion path. See [rotation notes](../../README.md#phase-0-review-notes).
+
+**Database and evaluation.** The PostgreSQL test reads public.applications, public.research_notes and public.ingestion_log from an independent connection before and after the real db_session fixture, plus during a session commit. It verifies that unqualified table names resolve to pg_temp, inserts one application through ApplicationRepo and reads it back. The test role has only SELECT on the public sentinels. No persistent data is created by the test fixture itself. Sentinel provisioning below belongs exclusively to the throwaway cluster.
+
+scripts/run_eval.py:79–106 uses a fresh in-memory SQLite saver and an explicit InMemoryStore. Planning writes via src/tools/create_research_plan.py:35–50 and UserMemory.store_research_plan. Interview reads the supplied store. The research branch uses VectorStore.search and collection existence checks, without invoking ingestion or upsert. track_application can use SQL but is not routed by any of the four evaluation branches. test_eval_cli_plans_only_in_private_store runs the actual CLI main with synthetic model responses and benchmark input. One plan appeared only in the injected memory store. There were no ambient store or application engine calls and no SQLite files. The CLI still writes reports, can read configured Qdrant, may cache model files and calls the configured model provider. BenchmarkRunner accepts an arbitrary graph and cannot isolate side effects of a custom caller-supplied graph. Never pass a production graph to a benchmark.
+
+**Scoring.** src/eval/evaluators.py:126–155 awards 0.5 for at least one extracted Python block with all blocks nonempty and AST-parseable, otherwise 0. The number is a rubric weight. A block that raises at runtime still passes parsing. src/eval/report.py now reports code_syntax_pass_rate over all code checks, null if absent. Consumers of code_exec_rate must migrate. Per-item details and aggregates report runtime and financial correctness as not evaluated. Other judge scores are model opinions.
+
+**Tracing.** test_trace_transport primes LangSmith’s cached legacy opt-in, applies src/privacy.py and uses a traceable synthetic call, synchronous SDK client, dummy credential and patched HTTPX and Requests transports. Both controls use the same client. No trace is sent to a real service. This tests the installed SDK and default policy, excluding deliberate programmatic overrides, third-party telemetry and live ingestion.
+
+### Execution inventory
+
+Baseline scan covered all 81 tracked Python files, two shell scripts, Dockerfile, Compose and text references. Git searches were cross-checked against Python AST call targets, excluding strings and comments. New tests use mocks and fixed synthetic inputs.
+
+| Path | Reachability |
+|---|---|
+| src/sandbox/sandbox_runner.py:65–108 | SandboxRunner.run calls subprocess.run at 101. The only actual constructor was tests/unit/test_sandbox.py:58. Lines 62,72,80,88,96 use fixed import rejection, Backtrader, syntax, empty-output and timeout fixtures. No application caller. |
+| spikes/spike4_sandbox.py:106–150 | Independent developer helper runs a child interpreter at 137. The calls at 164,175,244,306 use fixed examples. This is not a secure sandbox. Never provide untrusted input. |
+| src/agents/codegen_agent.py:30–138 | Legacy runner parameter unused. Parse → confirm → generate → END. src/tools/generate_backtest_code.py returns text. The UI renders it. No execution or execution retry node. Environment, chat and resume do not switch on a runner. |
+| src/eval/evaluators.py and runner.py | Compatibility runner is discarded. Automatic resume uses the same graph. Only ast.parse examines the Python text. The evaluation CLI has no runner. |
+| src/sandbox/__init__.py, src/tools/__init__.py, src/agents/state.py | Exports, types and data fields only. Tests in test_codegen_agent.py and test_phase0.py use spies, test_tools.py uses a model substitute. |
+| spikes/spike1_langgraph.py:131–167, spike2_qdrant_hybrid.py, spike3_langsmith.py:118–127 | A sample string is printed, a separate vector-store experiment writes its own fixtures, and a syntax demo parses a fixed string. No dynamic Python execution of generated answers. |
+| scripts/generate_benchmark_v1.py, ingest_papers.py, run_research_demo.py, dev-setup.sh, run-tests.sh | Dataset text, index writes, research demo, infrastructure setup and pytest launch respectively. Shell commands do not take generated code. Docker entrypoint runs Uvicorn. |
+
+No direct built-in exec, eval, dynamic Python compile, runpy, shell execution of generated artifacts or dynamic import of generated answers was found. Other compile calls build graphs or regexes. This is a scoped source and behavioural finding, not a proof about arbitrary future plugins or direct manual invocation.
+
+### Corrective verification commands
+
+Used a fresh git archive of 30b0aa0 plus the local edits, macOS arm64, Python 3.12.12, pytest 9.2.0, LangGraph 1.3.5, LangSmith 0.18.0 and PostgreSQL 14.19. Commands below are from the temporary copy unless indicated. The first single test captured the original node trace before hardening. Three baseline tests passed including restart and concurrency. Six offline follow-up tests passed after the changes. The full suite added the database sentinel case. All three skipped provider tests require DEEPSEEK_API_KEY. The optional Backtrader example ran separately without installing a candidate framework.
+
+```sh
+# Original checkout
+git status -sb
+git log -1 --oneline
+git grep -nE 'SandboxRunner|subprocess|exec\(|eval\(|__import__|runpy|os\.system|popen|execfile|importlib|generated_code|generate_backtest_code|code_exec_rate' -- '*.py'
+git grep -nE 'get_session\(|get_engine\(|\.upsert\(|\.delete\(|\.put\(' -- src
+# Temporary copy
+python3.12 -m venv v
+v/bin/python -m pip install -q -c requirements.lock -r requirements-dev.txt
+v/bin/python -m pip check
+mkdir home
+env -i HOME=$PWD/home PATH=$PWD/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -s tests/unit/test_followup.py
+env -i HOME=$PWD/home PATH=$PWD/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 python -m pytest -q --tb=short tests/unit/test_followup.py
+env -i HOME=$PWD/home PATH=$PWD/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 python -m pytest -q tests/unit/test_followup.py --tb=short
+env -i HOME=$PWD/home PATH=/private/tmp/quant-audit-712d9e3/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 python -m pytest -q -p no:cacheprovider tests/unit/test_sandbox.py::test_backtrader_execution
+docker info --format '{{.ServerVersion}}'
+QUANTMIND_LOCAL_TOKEN=check DEEPSEEK_API_KEY=dummy docker compose config --quiet
+QUANTMIND_LOCAL_TOKEN=check DEEPSEEK_API_KEY=dummy docker compose build api
+```
+
+Docker Hub registry manifest HEAD requests resolved python:3.12-slim, postgres:16 and qdrant/qdrant:latest to the immutable digests recorded in Dockerfile and docker-compose.yml. The first build could not update builder metadata. With that restriction lifted, Docker reported the daemon unavailable. No container ran.
+
+A separate guarded run passed 27 and skipped three provider tests. Both counts below were zero. The temporary guard.py ran with the same clean environment via `env -i HOME=$PWD/home PATH=$PWD/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 python guard.py`.
+
+```python
+import pytest
+from unittest.mock import patch
+with patch("subprocess.Popen", side_effect=AssertionError) as process, patch("src.sandbox.SandboxRunner.run",side_effect=AssertionError) as runner:
+    rc = pytest.main(["-p","no:cacheprovider","-q","tests/unit/test_codegen_agent.py","tests/unit/test_runner.py","tests/unit/test_api.py","tests/unit/test_evaluators.py","tests/unit/test_streamlit.py"])
+    runner.assert_not_called()
+    process.assert_not_called()
+    print("Runner calls", runner.call_count,"process starts",process.call_count)
+    raise SystemExit(rc)
+
+```
+
+The full suite ran via bash pgcheck. The temporary harness below requires a fresh, owner-only working directory, an unused loopback port and no existing database. The temporary credential stays out of the repository. The cluster stopped on exit.
+
+```sh
+umask 077
+test -f pgpass || v/bin/python -c 'import secrets;print(secrets.token_hex(32))' > pgpass
+set -eu
+umask 077
+export LC_ALL=C
+if [ ! -d "$PWD/disposable" ]; then
+  initdb -D "$PWD/disposable" --locale=C -E UTF8 --auth-local=trust --auth-host=scram-sha-256 --pwfile=pgpass -U qadmin > init.log
+fi
+pg_ctl -D "$PWD/disposable" -l "$PWD/postgres.log" -o "-k $PWD -h 127.0.0.1 -p 58437" -w start
+trap 'pg_ctl -D "$PWD/disposable" -m fast -w stop' EXIT
+pw=$(cat pgpass)
+if [ ! -f ready ]; then
+ printf "CREATE ROLE quantmind_test LOGIN PASSWORD '%s';\nCREATE DATABASE quantmind_test;\n" "$pw" | psql -X -v ON_ERROR_STOP=1 -h "$PWD" -p 58437 -U qadmin postgres
+ for name in applications research_notes ingestion_log; do
+   psql -X -v ON_ERROR_STOP=1 -h "$PWD" -p 58437 -U qadmin quantmind_test -c "CREATE TABLE public.$name(marker text); INSERT INTO public.$name VALUES ('phase0-sentinel'); GRANT SELECT ON public.$name TO quantmind_test;"
+ done
+ touch ready
+fi
+env -i HOME=$PWD/home PATH=$PWD/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 FASTEMBED_CACHE_PATH=$PWD/home/models QUANTMIND_TEST_SENTINELS=1 QUANTMIND_TEST_DATABASE_URL="postgresql://quantmind_test:$pw@127.0.0.1:58437/quantmind_test" python -m pytest -p no:cacheprovider -q --tb=short -rs --junitxml=results.xml > suite.log 2>&1
+```
+
+**Checkout verification.** All 11 files matched the tested copy before this note. From the temporary directory, the following local rerun passed six checks and skipped the sentinel test because the disposable cluster had stopped. That test passed in the full suite above. The staged diff and whitespace check were clean.
+
+```sh
+D=$PWD
+cd ~/NUS/quantstudy/quantmind
+env -i HOME=$D/home PATH=$D/v/bin:/usr/bin:/bin PYTHONDONTWRITEBYTECODE=1 PYTHON_DOTENV_DISABLED=1 python -m pytest -p no:cacheprovider -q -rs tests/unit/test_followup.py
+git diff --cached --stat
+git diff --check
+```
