@@ -1,0 +1,19 @@
+{
+  "schema": "research-v1",
+  "dataset": "spot.json",
+  "dataset_sha256": "5ffee7e934d8d510a4820d635bcdac9d72e4db4e03a994b6af606d44153442f2",
+  "rule": "sma3",
+  "version": "1",
+  "parameters": {
+    "units": "0.02"
+  },
+  "cash": "1000",
+  "fee": "1",
+  "slippage_bps": "0",
+  "timing": "strict_next_open",
+  "window": {
+    "first": "2025-11-26",
+    "last": "2025-11-29",
+    "warmup": 2
+  }
+}

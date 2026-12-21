@@ -1,0 +1,326 @@
+{
+  "etf-holdout-cash": {
+    "canonical_sha256": "9ae19658d277319b6926fdab62a5fe2f34f6677079751d9c19a7b812e8ddeb83",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "etf-holdout-hold": {
+    "canonical_sha256": "61673e782550c15a9be579a08d71933f43c169dc68a92c25493deec6e370de04",
+    "summary": {
+      "average_exposure": "0.150316220887",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "803",
+      "final_equity": "1013",
+      "initial_cash": "1000",
+      "max_drawdown": "0.005",
+      "net_pnl": "13",
+      "terminal_units": "2",
+      "total_return": "0.013",
+      "traded_notional": "196",
+      "turnover": "0.196"
+    }
+  },
+  "etf-holdout-sma3": {
+    "canonical_sha256": "b36cd002e6524429525ddfde286e90d79bb4dba1c822d791dae2c9314ab27524",
+    "summary": {
+      "average_exposure": "0.05223880597",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "795",
+      "final_equity": "1005",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "5",
+      "terminal_units": "2",
+      "total_return": "0.005",
+      "traded_notional": "204",
+      "turnover": "0.204"
+    }
+  },
+  "etf-roll1-cash": {
+    "canonical_sha256": "a71c890f6037aa617bc7a62c70cddf11cbf90b17d55602c5d288a51cb4fa9097",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "etf-roll1-hold": {
+    "canonical_sha256": "a3a71191e832a36ef495aa4c91d3f28049944247f039b27a40e482f26bf41de7",
+    "summary": {
+      "average_exposure": "0.153051058242",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "793",
+      "final_equity": "991",
+      "initial_cash": "1000",
+      "max_drawdown": "0.00999000999",
+      "net_pnl": "-9",
+      "terminal_units": "2",
+      "total_return": "-0.009",
+      "traded_notional": "206",
+      "turnover": "0.206"
+    }
+  },
+  "etf-roll1-sma3": {
+    "canonical_sha256": "0f6c4033baa5bc4bb9589c00d889f90d45d5b25330dcacf620368e4d2b25aeab",
+    "summary": {
+      "average_exposure": "0.103101512329",
+      "closes": 4,
+      "fees": "2",
+      "fills": 2,
+      "final_cash": "994",
+      "final_equity": "994",
+      "initial_cash": "1000",
+      "max_drawdown": "0.006993006993",
+      "net_pnl": "-6",
+      "terminal_units": "0",
+      "total_return": "-0.006",
+      "traded_notional": "408",
+      "turnover": "0.408"
+    }
+  },
+  "etf-roll2-cash": {
+    "canonical_sha256": "58ea629359e7d5c19c6b323792a1d49531b3c8975dbdd206aa31ae87b0e8031d",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "etf-roll2-hold": {
+    "canonical_sha256": "7b6d9970c1f0b7cdf4d2ae9490cc7f26f7eee23f6175832274a28bccc8b0b2cd",
+    "summary": {
+      "average_exposure": "0.15362196054",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "797",
+      "final_equity": "1009",
+      "initial_cash": "1000",
+      "max_drawdown": "0.005",
+      "net_pnl": "9",
+      "terminal_units": "2",
+      "total_return": "0.009",
+      "traded_notional": "202",
+      "turnover": "0.202"
+    }
+  },
+  "etf-roll2-sma3": {
+    "canonical_sha256": "89150689a549e2cc679313c584f34feb71886025b3348af4fa5f05c5d5d2dd3b",
+    "summary": {
+      "average_exposure": "0.052841475573",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "791",
+      "final_equity": "1003",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "3",
+      "terminal_units": "2",
+      "total_return": "0.003",
+      "traded_notional": "208",
+      "turnover": "0.208"
+    }
+  },
+  "spot-holdout-cash": {
+    "canonical_sha256": "c802fe44293561b7f3bab4d0928dd29e4c8c86655ef12ea375b058acbb0ac5c4",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "spot-holdout-hold": {
+    "canonical_sha256": "e026bfaec36b6516bb298b31127b295162b1440cdf95a2cc0213db6be27682f8",
+    "summary": {
+      "average_exposure": "0.102075014857",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "803",
+      "final_equity": "1013",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "13",
+      "terminal_units": "0.02",
+      "total_return": "0.013",
+      "traded_notional": "196",
+      "turnover": "0.196"
+    }
+  },
+  "spot-holdout-sma3": {
+    "canonical_sha256": "6a2b7cfd3658325a06ef9bb511fe5dc963d7a289947809b1bace0c5b6e98c8a6",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "spot-roll1-cash": {
+    "canonical_sha256": "3d87c7bd2a8bff3ed75f64e9cafaaafcf69c1b83769b45f84d493cef5acb880e",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "spot-roll1-hold": {
+    "canonical_sha256": "e91a7517b7013490316924893bd75fc122b5663a37958c30894209ee2e21771f",
+    "summary": {
+      "average_exposure": "0.101306837524",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "791",
+      "final_equity": "989",
+      "initial_cash": "1000",
+      "max_drawdown": "0.011",
+      "net_pnl": "-11",
+      "terminal_units": "0.02",
+      "total_return": "-0.011",
+      "traded_notional": "208",
+      "turnover": "0.208"
+    }
+  },
+  "spot-roll1-sma3": {
+    "canonical_sha256": "22adc5400220bb436adc666ae819aba055390d50263ed9e17841185eac12aec9",
+    "summary": {
+      "average_exposure": "0.101306837524",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "791",
+      "final_equity": "989",
+      "initial_cash": "1000",
+      "max_drawdown": "0.011",
+      "net_pnl": "-11",
+      "terminal_units": "0.02",
+      "total_return": "-0.011",
+      "traded_notional": "208",
+      "turnover": "0.208"
+    }
+  },
+  "spot-roll2-cash": {
+    "canonical_sha256": "861ab52d95712db529c8bcbe8f4f68ab2040601b8d83444609e2e2b79171ddc8",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  },
+  "spot-roll2-hold": {
+    "canonical_sha256": "2e162acb9ff5dac686121f6be0661ac78676dbdac9746cf67cef9fb968c1b322",
+    "summary": {
+      "average_exposure": "0.103667124319",
+      "closes": 4,
+      "fees": "1",
+      "fills": 1,
+      "final_cash": "799",
+      "final_equity": "1011",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "11",
+      "terminal_units": "0.02",
+      "total_return": "0.011",
+      "traded_notional": "200",
+      "turnover": "0.2"
+    }
+  },
+  "spot-roll2-sma3": {
+    "canonical_sha256": "8627a48bacab584ad02bbf99e87c72e2f0262b6f9a2f24360354bc85cd988c1b",
+    "summary": {
+      "average_exposure": "0",
+      "closes": 4,
+      "fees": "0",
+      "fills": 0,
+      "final_cash": "1000",
+      "final_equity": "1000",
+      "initial_cash": "1000",
+      "max_drawdown": "0",
+      "net_pnl": "0",
+      "terminal_units": "0",
+      "total_return": "0",
+      "traded_notional": "0",
+      "turnover": "0"
+    }
+  }
+}

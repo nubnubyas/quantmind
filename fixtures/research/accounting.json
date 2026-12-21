@@ -1,0 +1,17 @@
+{
+  "schema": "research-v1",
+  "dataset": "three-bars.json",
+  "dataset_sha256": "ad5174cfb8ab77e55f3aae50edd30c96c7997762cb7622fe7f69eb1712d91e18",
+  "rule": "fixture",
+  "version": "1",
+  "parameters": {},
+  "cash": "1000",
+  "fee": "1",
+  "slippage_bps": "0",
+  "timing": "strict_next_open",
+  "window": {
+    "first": "2025-01-06",
+    "last": "2025-01-08",
+    "warmup": 0
+  }
+}

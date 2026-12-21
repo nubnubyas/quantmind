@@ -61,3 +61,7 @@ eval_results*.json
 eval_v3.*
 eval_v2.*
 eval_v1.*
+
+# Local research outputs (review fixtures live under examples)
+/runs/
+.venv-research/

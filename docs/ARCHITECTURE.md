@@ -2,11 +2,9 @@
 
 **AI-Native Quantitative Research & Trading Platform**
 
-Version: 0.2
-Date: 21 December 2026  
-Status: Phase 0 implemented for local review. Sections 1–8 describe the target platform. Only the assistant, retrieval and safety foundation exist today. See the [verification report](reports/PHASE_0_REPORT.md) for evidence and [roadmap](ROADMAP.md) for sequencing.
+Version: 0.3
 
-The initial research proposal uses daily SPY and BTC/USD, long-only without leverage, buy-and-hold and moving-average trend, next available open after a decision, explicit costs and synthetic data first. A local CLI must work without AI. No simulator or trading adapter is approved for Phase 0.
+Status: Phase 0 merged. [Phase 1](reports/PHASE_1_REPORT.md) is under review. Sections 1–8 describe long-term targets. The standalone quantmind_research CLI currently supports synthetic daily ETF and spot examples only. It uses approved rules, one instrument per run, long-only cash accounting, explicit fees and fills at the first opening time strictly later than decision availability. The assistant cannot call the simulator. No trading adapter exists.
 
 ## 1. Project Vision
 
@@ -459,9 +457,9 @@ Preserve application records and shared components. Review the inventory and rol
 
 ### Phase 0 — Safety and reliability
 
-Local access controls, inert generation, isolated requests, disposable tests, dependency pins and private defaults. Independent review is required before proceeding.
+Local access controls, inert generation, isolated requests, disposable tests, dependency pins and private defaults. Phase 0 was reviewed and merged at 6ef45b2. The local-only limits still apply.
 
-### Phase 1 — Proposed first vertical slice
+### Phase 1 — Synthetic vertical slice under review
 
 Start with one end-to-end synthetic example from data validation through next-open fills, reconciliation and artifact replay. Treat subsequent sections as capability goals. The [roadmap](ROADMAP.md) governs priorities, including basic risk checks before AI reporting.
 
