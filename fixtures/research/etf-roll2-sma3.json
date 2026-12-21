@@ -1,0 +1,19 @@
+{
+  "schema": "research-v1",
+  "dataset": "etf.json",
+  "dataset_sha256": "82c51b568988cf0e103c9f5424efbfb483df92163c90029407ed6a2cdc7ba09a",
+  "rule": "sma3",
+  "version": "1",
+  "parameters": {
+    "units": "2"
+  },
+  "cash": "1000",
+  "fee": "1",
+  "slippage_bps": "0",
+  "timing": "strict_next_open",
+  "window": {
+    "first": "2025-12-01",
+    "last": "2025-12-04",
+    "warmup": 2
+  }
+}
