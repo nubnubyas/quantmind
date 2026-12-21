@@ -4,7 +4,7 @@
 
 Version: 0.3
 
-Status: Phase 0 merged. [Phase 1](reports/PHASE_1_REPORT.md) is under review. Sections 1–8 describe long-term targets. The standalone quantmind_research CLI currently supports synthetic daily ETF and spot examples only. It uses approved rules, one instrument per run, long-only cash accounting, explicit fees and fills at the first opening time strictly later than decision availability. The assistant cannot call the simulator. No trading adapter exists.
+Status: Phase 0 merged. [Phase 1](reports/PHASE_1_REPORT.md) is complete and merged. Sections 1–8 describe long-term targets. The standalone quantmind_research CLI currently supports synthetic daily ETF and spot examples only. It uses approved rules, one instrument per run, long-only cash accounting, explicit fees and fills at the first opening time strictly later than decision availability. The assistant cannot call the simulator. No trading adapter exists.
 
 ## 1. Project Vision
 

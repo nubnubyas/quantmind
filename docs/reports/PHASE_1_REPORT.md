@@ -1,6 +1,6 @@
 # Phase 1 · Offline synthetic research
 
-**Status — ready for independent review.** The original examples were generated at 244d18a. See the [corrective pass](#comparison-contract-corrective-pass) for updated eligibility, validation and replay evidence. This is a small reference simulator, not a trading system. All dates, prices, instruments, actions and schedules are synthetic. Neither performance inference nor production readiness follows from these tests.
+**Status — complete.** [PR #1](https://github.com/nubnubyas/quantmind/pull/1) merged reviewed commit `4585fca` into `main` as `b55390a` on 2026-12-21 UTC. The original examples were generated at 244d18a. See the [corrective pass](#comparison-contract-corrective-pass) for updated eligibility, validation and replay evidence. This is a small reference simulator, not a trading system. All dates, prices, instruments, actions and schedules are synthetic. Neither performance inference nor production readiness follows from these tests.
 
 ## Reproduce the accounting case
 
