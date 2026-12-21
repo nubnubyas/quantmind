@@ -108,5 +108,5 @@ def test_code_sandbox_success_without_syntax():
         error_code=None,
     )
     result = evaluator.evaluate("no fenced code", sandbox)
-    assert result.passed is True
-    assert result.score == 0.8
+    assert result.passed is False
+    assert result.score == 0.0

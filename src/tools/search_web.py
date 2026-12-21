@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import os
+
 from src.tools._helpers import fail, ok
 from src.tools.types import ToolResult
 
@@ -23,6 +25,9 @@ def search_web(
     """
     if not query or not query.strip():
         return fail(TOOL_NAME, "Empty search query", "VALIDATION_ERROR")
+
+    if os.getenv("QUANTMIND_WEB_SEARCH", "").lower() != "true":
+        return fail(TOOL_NAME, "Web search disabled", "DISABLED")
 
     max_results = min(max(max_results, 1), 10)
 

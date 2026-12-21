@@ -184,6 +184,8 @@ def test_actual_tracing():
         print("⚠️  API keys not set in .env. Skipping actual trace test.")
         return
 
+    if os.getenv("QUANTMIND_EXPORT_TRACES", "").lower() != "true":
+        return
     # Set tracing env vars
     os.environ["LANGCHAIN_TRACING_V2"] = "true"
     os.environ["LANGCHAIN_PROJECT"] = "quantmind-spike"

@@ -10,7 +10,7 @@ from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import Command
 
-from src.agents.codegen_agent import SAMPLE_DATA_PATH, compile_codegen_subgraph
+from src.agents.codegen_agent import compile_codegen_subgraph
 from src.config.llm_client import LLMResult
 from src.sandbox import SandboxResult, SandboxRunner
 
@@ -122,18 +122,15 @@ def test_happy_path_with_interrupt(mock_llm, mock_sandbox, checkpointer):
 
     assert r2.get("strategy_spec") == edited
     assert r2.get("generated_code")
-    assert r2.get("sandbox_result") and r2["sandbox_result"].success
+    assert r2.get("sandbox_result") is None
     assert r2.get("final_response")
 
     subgraph = (r2.get("subgraph_outputs") or {}).get("codegen", {})
     assert subgraph.get("mode") == "codegen"
     assert subgraph.get("error") is None
-    assert "Sandbox output" in (subgraph.get("result") or "")
+    assert "not been executed or validated" in (subgraph.get("result") or "")
 
-    mock_sandbox.run.assert_called_once()
-    call_kwargs = mock_sandbox.run.call_args.kwargs
-    assert call_kwargs["sample_data_path"] == SAMPLE_DATA_PATH
-    assert call_kwargs["timeout_s"] == 30
+    mock_sandbox.run.assert_not_called()
 
 
 def test_generate_code_uses_confirmed_spec(mock_llm, mock_sandbox, checkpointer):
@@ -152,41 +149,26 @@ def test_generate_code_uses_confirmed_spec(mock_llm, mock_sandbox, checkpointer)
     assert "Buy when RSI < 25" in user_msg
 
 
-def test_sandbox_failure_retry_exhausted(mock_llm, mock_sandbox, checkpointer):
-    mock_sandbox.run.return_value = _sandbox_failure("RuntimeError: boom")
+def test_generation_failure_never_executes(mock_llm, mock_sandbox, checkpointer):
+    mock_llm.chat.side_effect = RuntimeError("private provider message")
     graph = compile_codegen_subgraph(mock_llm, mock_sandbox, checkpointer=checkpointer)
-    config = {"configurable": {"thread_id": "codegen-fail-1"}}
-
-    r1 = graph.invoke(_initial_state("Broken strategy"), config)
-    intr = r1["__interrupt__"][0]
-    r2 = graph.invoke(Command(resume={intr.id: intr.value}), config)
-
-    assert r2.get("retry_counts", {}).get("codegen") == 2
-    assert mock_sandbox.run.call_count == 2
-
-    subgraph = (r2.get("subgraph_outputs") or {}).get("codegen", {})
-    assert subgraph.get("error") == "sandbox_failed_after_retry"
-    assert "RuntimeError: boom" in (r2.get("final_response") or "")
+    config = {"configurable": {"thread_id": "failure"}}
+    intr = graph.invoke(_initial_state("Broken strategy"), config)["__interrupt__"][0]
+    result = graph.invoke(Command(resume={intr.id: intr.value}), config)
+    assert result["subgraph_outputs"]["codegen"]["error"] == "LLM_ERROR"
+    assert "LLM_ERROR" in result["final_response"]
+    assert "private provider" not in result["final_response"]
+    mock_sandbox.run.assert_not_called()
 
 
-def test_sandbox_failure_retry_success(mock_llm, mock_sandbox, checkpointer):
-    mock_sandbox.run.side_effect = [
-        _sandbox_failure("first attempt failed"),
-        _sandbox_success("Final Portfolio Value: 105000.00"),
-    ]
+def test_repeated_generation_does_not_retry_execution(mock_llm, mock_sandbox, checkpointer):
     graph = compile_codegen_subgraph(mock_llm, mock_sandbox, checkpointer=checkpointer)
-    config = {"configurable": {"thread_id": "codegen-retry-ok-1"}}
-
-    r1 = graph.invoke(_initial_state("Retry strategy"), config)
-    intr = r1["__interrupt__"][0]
-    r2 = graph.invoke(Command(resume={intr.id: intr.value}), config)
-
-    assert r2.get("retry_counts", {}).get("codegen") == 1
-    assert mock_sandbox.run.call_count == 2
-
-    subgraph = (r2.get("subgraph_outputs") or {}).get("codegen", {})
-    assert subgraph.get("error") is None
-    assert "105000.00" in (r2.get("final_response") or "")
+    config = {"configurable": {"thread_id": "retry"}}
+    for question in ("strategy", "retry strategy"):
+        intr = graph.invoke(_initial_state(question), config)["__interrupt__"][0]
+        result = graph.invoke(Command(resume={intr.id: intr.value}), config)
+        assert "Display only" in result["final_response"]
+    mock_sandbox.run.assert_not_called()
 
 
 def test_confirm_node_no_side_effects_before_interrupt(mock_llm, mock_sandbox, checkpointer):
@@ -213,7 +195,7 @@ def test_confirm_node_no_side_effects_before_interrupt(mock_llm, mock_sandbox, c
         intr = r1["__interrupt__"][0]
         graph.invoke(Command(resume={intr.id: intr.value}), config)
         assert "generate" in side_effect_calls
-        assert "sandbox_run" in side_effect_calls
+        assert "sandbox_run" not in side_effect_calls
 
 
 def test_parse_strategy_dual_ma_not_rsi(mock_llm):

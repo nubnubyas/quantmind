@@ -17,8 +17,12 @@ from src.api.models import ChatRequest, ChatResponse, InterruptPayload, ResumeRe
 
 
 @pytest.fixture
-def mock_graph():
-    return MagicMock()
+def mock_graph(monkeypatch):
+    monkeypatch.setenv("QUANTMIND_LOCAL_TOKEN", "x" * 32)
+    monkeypatch.setenv("QUANTMIND_LOCAL_USER", "user-1")
+    graph = MagicMock()
+    graph.get_state.return_value = SimpleNamespace(values={}, interrupts=())
+    return graph
 
 
 @asynccontextmanager
@@ -26,7 +30,7 @@ async def api_client(mock_graph: MagicMock) -> AsyncIterator[tuple[AsyncClient, 
     test_app = create_app(graph=mock_graph)
     async with test_app.router.lifespan_context(test_app):
         transport = ASGITransport(app=test_app)
-        async with AsyncClient(transport=transport, base_url="http://test") as ac:
+        async with AsyncClient(headers={"Authorization": "Bearer " + "x" * 32}, transport=transport, base_url="http://test") as ac:
             yield ac, mock_graph
 
 
@@ -70,7 +74,7 @@ async def test_chat_ok(mock_graph):
     assert len(invoke_state["messages"]) == 1
     assert isinstance(invoke_state["messages"][0], HumanMessage)
     assert invoke_state["messages"][0].content == "Explain momentum factor"
-    assert invoke_config == {"configurable": {"thread_id": "thread-1"}}
+    assert invoke_config["configurable"]["thread_id"].startswith("local-v2-")
 
 
 @pytest.mark.anyio
@@ -114,6 +118,9 @@ async def test_chat_interrupt(mock_graph):
 
 @pytest.mark.anyio
 async def test_resume(mock_graph):
+    mock_graph.get_state.return_value = SimpleNamespace(
+        values={"user_id": "user-1"}, interrupts=(SimpleNamespace(id="interrupt-abc"),)
+    )
     mock_graph.invoke.return_value = {
         "final_response": "Strategy confirmed and code generated.",
         "citations": [],
@@ -143,7 +150,7 @@ async def test_resume(mock_graph):
     assert invoke_arg.resume == {
         "interrupt-abc": {"signal": "MA crossover", "period": "10/30", "approved": True},
     }
-    assert invoke_config == {"configurable": {"thread_id": "thread-2"}}
+    assert invoke_config["configurable"]["thread_id"].startswith("local-v2-")
 
 
 def test_models_match_contract():

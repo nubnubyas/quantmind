@@ -17,7 +17,9 @@ from langchain_core.messages import HumanMessage
 load_dotenv(ROOT / ".env")
 
 # LangSmith APAC tracing
-os.environ.setdefault("LANGSMITH_TRACING", "true")
+from src.privacy import configure_tracing
+
+configure_tracing()
 os.environ.setdefault("LANGSMITH_PROJECT", "quantmind")
 os.environ.setdefault(
     "LANGSMITH_ENDPOINT", "https://apac.api.smith.langchain.com"
@@ -160,7 +162,8 @@ def main() -> None:
     test_graceful_decline()
     test_verify_retry()
     print(DIVIDER + "All acceptance checks passed.")
-    print_langsmith_trace()
+    if os.getenv("LANGSMITH_TRACING", "").lower() == "true":
+        print_langsmith_trace()
 
 
 if __name__ == "__main__":

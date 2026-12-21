@@ -87,6 +87,8 @@ class LLMClient:
         self._verify_failed = False
 
     def _chat_model(self, model: str | None = None, **kw: Any) -> ChatOpenAI:
+        if not self._api_key:
+            raise RuntimeError("Explicit model credentials are required")
         return ChatOpenAI(
             model=model or self._default_model,
             api_key=self._api_key,
@@ -165,7 +167,7 @@ class LLMClient:
                         "Validation error: %s",
                         list(defaults_filled.keys()),
                         schema.__name__,
-                        e,
+                        type(e).__name__,
                     )
         return data
 

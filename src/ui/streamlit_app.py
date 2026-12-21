@@ -7,14 +7,20 @@ import os
 import uuid
 from typing import Any
 
+from urllib.parse import urlsplit
+
 import requests
+from dotenv import load_dotenv
 import streamlit as st
 from requests.exceptions import RequestException
 
 from src.api.models import ChatResponse, InterruptPayload
 
+load_dotenv()
 API_BASE = os.environ.get("QUANTMIND_API_URL", "http://localhost:8000")
-DEFAULT_USER_ID = "default-user"
+if urlsplit(API_BASE).hostname not in {"127.0.0.1", "localhost", "::1"}:
+    raise ValueError("Use a loopback QuantMind API address")
+DEFAULT_USER_ID = os.getenv("QUANTMIND_LOCAL_USER", "default-user")
 
 
 def api_chat(user_id: str, message: str, thread_id: str) -> ChatResponse | None:
@@ -23,12 +29,14 @@ def api_chat(user_id: str, message: str, thread_id: str) -> ChatResponse | None:
         resp = requests.post(
             f"{API_BASE}/chat",
             json={"user_id": user_id, "thread_id": thread_id, "message": message},
+            headers={"Authorization": "Bearer " + os.getenv("QUANTMIND_LOCAL_TOKEN", "")},
+            allow_redirects=False,
             timeout=120,
         )
         resp.raise_for_status()
         return ChatResponse(**resp.json())
     except RequestException as e:
-        st.error(f"API 请求失败: {e}")
+        st.error(f"API 请求失败: {type(e).__name__}")
         return None
 
 
@@ -46,12 +54,14 @@ def api_resume(
                 "interrupt_id": interrupt.interrupt_id,
                 "edited_spec": edited_spec,
             },
+            headers={"Authorization": "Bearer " + os.getenv("QUANTMIND_LOCAL_TOKEN", "")},
+            allow_redirects=False,
             timeout=120,
         )
         resp.raise_for_status()
         return ChatResponse(**resp.json())
     except RequestException as e:
-        st.error(f"Resume 请求失败: {e}")
+        st.error(f"Resume 请求失败: {type(e).__name__}")
         return None
 
 
@@ -151,6 +161,7 @@ def _render_interrupt_form() -> None:
     if interrupt is None:
         return
 
+    st.info("Confirm the description for display only. Code will not be executed or validated.")
     spec = interrupt.strategy_spec
     with st.form("strategy_confirmation"):
         st.subheader("📋 确认策略参数")

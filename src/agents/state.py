@@ -81,6 +81,8 @@ class AgentState(TypedDict):
     user_id: str
     route: Optional[RouteDecision]
 
+    branch_context: dict
+    depth_expanded: bool
     query_intent: Optional[QueryIntent]
     retrieved: Optional[list[SearchResult]]
     confidence: Optional[float]
@@ -91,7 +93,7 @@ class AgentState(TypedDict):
     generated_code: Optional[str]
     sandbox_result: Optional[SandboxResult]
 
-    final_response: Annotated[Optional[str], _merge_final_response]
+    final_response: Optional[str]
     citations: Optional[list[Citation]]
 
     retry_counts: Annotated[dict[str, int], _merge_retry_counts]

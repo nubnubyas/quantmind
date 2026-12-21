@@ -65,10 +65,8 @@ def compile_interview_subgraph(
 ) -> CompiledStateGraph:
     """Build and compile the Interview subgraph on AgentState."""
     mem = memory or UserMemory()
-    _ctx: dict = {}
 
     def parse_jd(state: AgentState) -> dict:
-        _ctx.clear()
         user_text = last_user_text(state)
         try:
             raw = llm_client.chat_structured(
@@ -86,25 +84,24 @@ def compile_interview_subgraph(
             )
             jd_text = (raw.get("jd_text") or "").strip()
             if len(jd_text) < MIN_JD_LENGTH:
-                _ctx["error"] = "Job description is too short to generate interview questions"
-                return {}
-            _ctx["jd"] = raw
+                return {"branch_context": {"error": "Job description is too short to generate interview questions"}}
+            return {"branch_context": {"jd": raw}}
         except Exception as exc:  # noqa: BLE001
-            _ctx["error"] = str(exc)
-        return {}
+            return {"branch_context": {"error": str(exc)}}
 
     def load_profile(state: AgentState) -> dict:
+        _ctx = state["branch_context"]
         if _ctx.get("error"):
             return {}
-        _ctx["profile"] = mem.get_profile(state.get("user_id", "eval_user"))
-        return {}
+        profile = mem.get_profile(state.get("user_id", "eval_user"))
+        return {"branch_context": {**_ctx, "focus": _merge_focus_areas(_ctx["jd"].get("focus_areas"), profile)}}
 
     def generate_questions(state: AgentState) -> dict:
+        _ctx = state["branch_context"]
         if _ctx.get("error"):
             return {}
         jd = _ctx.get("jd") or {}
-        profile = _ctx.get("profile")
-        focus_areas = _merge_focus_areas(jd.get("focus_areas"), profile)
+        focus_areas = _ctx["focus"]
         result = generate_interview_questions(
             jd_text=jd.get("jd_text", ""),
             company=jd.get("company"),
@@ -112,12 +109,12 @@ def compile_interview_subgraph(
             llm=llm_client,
         )
         if not result.ok:
-            _ctx["error"] = result.error or "Failed to generate interview questions"
-            return {}
-        _ctx["questions"] = result.data
-        return {}
+            error = result.error or "Failed to generate interview questions"
+            return {"branch_context": {"error": error}}
+        return {"branch_context": {"questions": result.data}}
 
     def format_questions(state: AgentState) -> dict:
+        _ctx = state["branch_context"]
         error = _ctx.get("error")
         if error:
             final = f"无法生成面试题：{error}"

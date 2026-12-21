@@ -68,8 +68,7 @@ class VectorStore:
         if embedding_dim is not None:
             self._embedding_dim = embedding_dim
         else:
-            probe = TextEmbedding(self._embedding_model)
-            self._embedding_dim = len(list(probe.embed(["test"]))[0])
+            self._embedding_dim = TextEmbedding.get_embedding_size(self._embedding_model)
         self._timeout = timeout
         self._client: QdrantClient | None = None
         self._dense_model: TextEmbedding | None = None

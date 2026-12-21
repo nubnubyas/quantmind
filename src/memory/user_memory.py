@@ -26,12 +26,13 @@ class UserMemory:
             return self._store
         try:
             store = get_store()
-            if store is not None:
-                return store
-        except Exception:
-            pass
+        except RuntimeError as exc:
+            if "outside" not in str(exc) and "runnable context" not in str(exc):
+                raise
+            store = None
+        if store is not None:
+            return store
         from langgraph.store.memory import InMemoryStore
-
         self._store = InMemoryStore()
         return self._store
 
@@ -85,13 +86,11 @@ class UserMemory:
 
     def list_bookmarks(self, user_id: str) -> list[dict]:
         store = self._resolve_store()
-        if store is None:
-            return []
         try:
             items = store.search(self._bookmarks_ns(user_id))
             return [item.value for item in items]
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Memory storage unavailable") from exc
 
     def delete_bookmark(self, user_id: str, paper_id: str) -> None:
         store = self._resolve_store()
@@ -99,13 +98,11 @@ class UserMemory:
 
     def get_research_plans(self, user_id: str) -> list[dict]:
         store = self._resolve_store()
-        if store is None:
-            return []
         try:
             items = store.search(self._plans_ns(user_id))
             return [item.value for item in items]
-        except Exception:
-            return []
+        except Exception as exc:
+            raise RuntimeError("Memory storage unavailable") from exc
 
     def upsert_plan_progress(self, user_id: str, plan_id: str, steps: list[dict]) -> None:
         store = self._resolve_store()

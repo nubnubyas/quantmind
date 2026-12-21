@@ -130,6 +130,6 @@ def test_run_error_handling(evaluators):
     runner = BenchmarkRunner(graph, evaluators)
     result = runner.run_item(_bench_item())
 
-    assert result.error == "graph failed"
+    assert result.error == "RuntimeError"
     assert result.response is None
     assert result.evals == []

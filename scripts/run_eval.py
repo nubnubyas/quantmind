@@ -17,7 +17,9 @@ from dotenv import load_dotenv
 
 load_dotenv(ROOT / ".env")
 
-os.environ.setdefault("LANGSMITH_TRACING", "true")
+from src.privacy import configure_tracing
+
+configure_tracing()
 os.environ.setdefault("LANGSMITH_PROJECT", "quantmind")
 os.environ.setdefault("LANGSMITH_ENDPOINT", "https://apac.api.smith.langchain.com")
 
@@ -33,7 +35,6 @@ from src.eval.evaluators import CitationEvaluator, CodeEvaluator, JudgeEvaluator
 from src.eval.report import MetricsReport
 from src.eval.runner import BenchmarkRunner
 from src.memory import UserMemory
-from src.sandbox import SandboxRunner
 from src.vector_store.qdrant_client_wrapper import VectorStore
 
 
@@ -56,11 +57,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="QuantMind Benchmark Runner")
     parser.add_argument("--limit", type=int, default=None, help="Limit items to run")
     parser.add_argument("--scenario", type=str, default=None, help="Filter by scenario (S1-S10)")
-    parser.add_argument("--output", type=str, default="eval_report.md", help="Output report path")
+    parser.add_argument("--output", type=str, default=None, help="Output report path")
     parser.add_argument(
         "--json-output",
         type=str,
-        default="eval_results.json",
+        default=None,
         help="Raw results JSON",
     )
     args = parser.parse_args()
@@ -74,16 +75,15 @@ def main() -> None:
 
     print(f"Running evaluation on {len(items)} items...")
 
-    with SqliteSaver.from_conn_string("eval_quantmind.sqlite") as checkpointer:
+    with SqliteSaver.from_conn_string(":memory:") as checkpointer:
         vector_store = VectorStore()
         llm_client = LLMClient()
-        sandbox_runner = SandboxRunner()
         memory = UserMemory()
 
-        research = compile_research_subgraph(vector_store, llm_client, checkpointer=checkpointer)
-        codegen = compile_codegen_subgraph(llm_client, sandbox_runner, checkpointer=checkpointer)
-        planning = compile_planning_subgraph(llm_client, memory, checkpointer=checkpointer)
-        interview = compile_interview_subgraph(llm_client, memory, checkpointer=checkpointer)
+        research = compile_research_subgraph(vector_store, llm_client)
+        codegen = compile_codegen_subgraph(llm_client)
+        planning = compile_planning_subgraph(llm_client, memory)
+        interview = compile_interview_subgraph(llm_client, memory)
 
         graph = compile_parent_graph(
             research,
@@ -96,11 +96,14 @@ def main() -> None:
 
         evaluators = [
             JudgeEvaluator(llm_client),
-            CodeEvaluator(sandbox_runner),
+            CodeEvaluator(),
             CitationEvaluator(),
         ]
 
         runner = BenchmarkRunner(graph, evaluators, checkpointer=checkpointer)
+        args.output = args.output or f"eval_report_{runner.run_id}.md"
+        args.json_output = args.json_output or f"eval_results_{runner.run_id}.json"
+        print(f"Evaluation run {runner.run_id}")
         results = runner.run_all(items)
 
         report = MetricsReport.from_results(results)

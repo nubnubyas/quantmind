@@ -4,24 +4,48 @@ from pathlib import Path
 
 import pytest
 from sqlalchemy import create_engine, text
-from sqlalchemy.exc import OperationalError
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 
-def _pg_reachable() -> bool:
-    """Check if PostgreSQL is reachable without importing src.db (avoids side effects)."""
-    url = os.environ.get("POSTGRES_URL")
-    if not url:
-        return False
+def checked_test_url(raw):
+    from src.db.base import database_url
+    url = database_url(raw)
+    if (url.drivername != "postgresql+psycopg2"
+            or url.host != "127.0.0.1" or url.query
+            or url.database != "quantmind_test" or url.username != "quantmind_test"):
+        raise ValueError("Require dedicated loopback quantmind_test database and role")
+    return url
+
+
+@pytest.fixture
+def db_session():
+    from sqlalchemy import MetaData
+    from sqlalchemy.orm import Session
+    from src.db.models import Base
+
+    raw = os.environ.get("QUANTMIND_TEST_DATABASE_URL")
+    if not raw:
+        pytest.skip("No explicit disposable QUANTMIND_TEST_DATABASE_URL")
+    url = checked_test_url(raw)
+    engine = create_engine(url, connect_args={"connect_timeout": 3})
     try:
-        engine = create_engine(url, connect_args={"connect_timeout": 3})
         with engine.connect() as conn:
-            conn.execute(text("SELECT 1"))
+            with conn.begin() as transaction:
+                identity = conn.execute(text("SELECT current_database(), current_user")).one()
+                if tuple(identity) != (url.database, url.username):
+                    pytest.fail("Unexpected test database or role")
+                conn.execute(text("SET LOCAL search_path TO pg_temp"))
+                tables = MetaData()
+                for model in Base.metadata.sorted_tables:
+                    table = model.to_metadata(tables)
+                    table._prefixes = ["TEMPORARY"]
+                tables.create_all(conn, checkfirst=False)
+                with Session(conn, join_transaction_mode="create_savepoint") as session:
+                    yield session
+                transaction.rollback()
+    finally:
         engine.dispose()
-        return True
-    except OperationalError:
-        return False
 
 
 def _qdrant_reachable() -> bool:
@@ -35,16 +59,6 @@ def _qdrant_reachable() -> bool:
             return True
     except OSError:
         return False
-
-
-@pytest.fixture(scope="session")
-def requires_db():
-    """Skip tests that need PostgreSQL if it's not running."""
-    if not _pg_reachable():
-        pytest.skip(
-            "PostgreSQL not reachable. Start it with: "
-            "docker compose -f docker-compose.yml up -d postgres"
-        )
 
 
 @pytest.fixture(scope="session")

@@ -119,15 +119,16 @@ class JudgeEvaluator:
                 evaluator="judge",
                 passed=False,
                 score=0.0,
-                reason=str(exc),
+                reason=type(exc).__name__,
             )
 
 
 class CodeEvaluator:
-    """Validate generated code via ast.parse() and optional sandbox execution."""
+    """Validate generated code via syntax checks only."""
 
     def __init__(self, sandbox_runner: SandboxRunner | None = None) -> None:
-        self._sandbox_runner = sandbox_runner
+        # Compatibility argument only. Never retain a runner or trust historical output.
+        del sandbox_runner
 
     def evaluate(
         self,
@@ -135,7 +136,7 @@ class CodeEvaluator:
         sandbox_result: SandboxResult | None,
     ) -> EvalResult:
         blocks = _extract_python_blocks(response or "")
-        if not blocks and not sandbox_result:
+        if not blocks:
             return EvalResult(
                 evaluator="code",
                 passed=False,
@@ -143,22 +144,7 @@ class CodeEvaluator:
                 reason="No python code block found in response",
             )
 
-        syntax_ok = False
-        if blocks:
-            syntax_ok = all(self._syntax_ok(block) for block in blocks)
-        elif sandbox_result and sandbox_result.success:
-            syntax_ok = False
-
-        if sandbox_result and sandbox_result.success:
-            score = 1.0 if syntax_ok else 0.8
-            return EvalResult(
-                evaluator="code",
-                passed=True,
-                score=score,
-                reason="Sandbox execution succeeded",
-                details={"phase": sandbox_result.phase, "syntax_ok": syntax_ok},
-            )
-
+        syntax_ok = bool(blocks) and all(self._syntax_ok(block) for block in blocks)
         if syntax_ok:
             return EvalResult(
                 evaluator="code",

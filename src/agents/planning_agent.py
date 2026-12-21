@@ -43,10 +43,8 @@ def compile_planning_subgraph(
 ) -> CompiledStateGraph:
     """Build and compile the Planning subgraph on AgentState."""
     mem = memory or UserMemory()
-    _ctx: dict = {}
 
     def parse_goal(state: AgentState) -> dict:
-        _ctx.clear()
         user_text = last_user_text(state)
         try:
             raw = llm_client.chat_structured(
@@ -62,12 +60,12 @@ def compile_planning_subgraph(
                 ],
                 GoalParseSchema,
             )
-            _ctx["goal"] = raw
+            return {"branch_context": {"goal": raw}}
         except Exception as exc:  # noqa: BLE001
-            _ctx["error"] = str(exc)
-        return {}
+            return {"branch_context": {"error": str(exc)}}
 
     def generate_plan(state: AgentState) -> dict:
+        _ctx = state["branch_context"]
         if _ctx.get("error"):
             return {}
         goal = _ctx.get("goal") or {}
@@ -80,12 +78,12 @@ def compile_planning_subgraph(
             llm=llm_client,
         )
         if not result.ok:
-            _ctx["error"] = result.error or "Failed to create research plan"
-            return {}
-        _ctx["plan"] = result.data
-        return {}
+            error = result.error or "Failed to create research plan"
+            return {"branch_context": {"error": error}}
+        return {"branch_context": {"plan": result.data}}
 
     def format_plan(state: AgentState) -> dict:
+        _ctx = state["branch_context"]
         error = _ctx.get("error")
         if error:
             final = f"无法生成研究计划：{error}"

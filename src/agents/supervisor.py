@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+from copy import deepcopy
 from typing import Literal
 
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Send
+from langgraph.types import Send, Overwrite
 from pydantic import BaseModel, Field
 
 from src.agents._utils import last_user_text
@@ -75,7 +76,8 @@ def _make_classify_intent(llm_client: LLMClient):
                 ),
                 "confidence": route["confidence"],
             }
-        return {"route": route}
+        return {"route": route, "subgraph_outputs": Overwrite({}),
+                "draft_answer": None, "final_response": None, "citations": []}
 
     return classify_intent
 
@@ -84,8 +86,17 @@ def route_to_subgraphs(state: AgentState) -> list[Send]:
     route = state["route"]
     modes: list[Mode] = [route["primary_mode"]] + route.get("fanout_modes", [])
     unique_modes = list(dict.fromkeys(modes))
-    # route is already on state from router; omit from Send arg to avoid concurrent writes
-    return [Send(mode, {}) for mode in unique_modes]
+    request = {"messages": state["messages"][-1:], "user_id": state["user_id"],
+               "route": route}
+    return [Send(mode, deepcopy(request)) for mode in unique_modes]
+
+
+def _branch(mode: Mode, graph: CompiledStateGraph):
+    """Only the current mode's named result may cross back into parent state."""
+    def invoke(request: AgentState) -> dict:
+        result = graph.invoke(request)
+        return {"subgraph_outputs": {mode: result["subgraph_outputs"][mode]}}
+    return invoke
 
 
 def merge_results(state: AgentState) -> dict:
@@ -95,7 +106,7 @@ def merge_results(state: AgentState) -> dict:
 
     parts: list[str] = []
     for mode, out in outputs.items():
-        if out.get("error") is None and out.get("result"):
+        if out.get("result") and (not out.get("error") or mode == "codegen"):
             parts.append(f"## {mode.upper()}\n\n{out['result']}")
 
     combined = "\n\n---\n\n".join(parts)
@@ -122,7 +133,8 @@ def format_final(state: AgentState) -> dict:
         else:
             final = "抱歉，无法处理您的请求。"
 
-    return {"final_response": final}
+    return {"final_response": final, "citations": [citation for output in outputs.values()
+                                                   for citation in output.get("citations", [])]}
 
 
 def compile_parent_graph(
@@ -137,10 +149,10 @@ def compile_parent_graph(
     """Build and compile the parent graph routing to four injected subgraphs."""
     builder = StateGraph(AgentState)
     builder.add_node("router", _make_classify_intent(llm_client))
-    builder.add_node("research", research_subgraph)
-    builder.add_node("codegen", codegen_subgraph)
-    builder.add_node("planning", planning_subgraph)
-    builder.add_node("interview", interview_subgraph)
+    builder.add_node("research", _branch("research", research_subgraph))
+    builder.add_node("codegen", _branch("codegen", codegen_subgraph))
+    builder.add_node("planning", _branch("planning", planning_subgraph))
+    builder.add_node("interview", _branch("interview", interview_subgraph))
     builder.add_node("merge_results", merge_results)
     builder.add_node("format_final", format_final)
 

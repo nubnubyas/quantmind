@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from uuid import uuid4
 from typing import Any
 
 from langchain_core.messages import HumanMessage
@@ -26,19 +27,20 @@ class BenchmarkRunner:
         *,
         checkpointer=None,
     ) -> None:
+        self.run_id = uuid4().hex
         self.graph = graph
         self.evaluators = evaluators
         self.checkpointer = checkpointer
 
     def run_item(self, item: dict) -> ItemResult:
         start = time.perf_counter()
-        thread_id = f"eval-{item['id']}"
+        thread_id = f"eval-{self.run_id}-{uuid4().hex}"
         criteria = item.get("eval_criteria", {})
 
         try:
             initial_state = {
                 "messages": [HumanMessage(content=item["query"])],
-                "user_id": "eval_user",
+                "user_id": thread_id,
             }
             config = {"configurable": {"thread_id": thread_id}}
             result = self.graph.invoke(initial_state, config=config)
@@ -91,7 +93,7 @@ class BenchmarkRunner:
                 latency_ms=latency_ms,
                 route=None,
                 evals=[],
-                error=str(exc),
+                error=type(exc).__name__,
             )
 
     def _run_evaluators(
@@ -140,7 +142,7 @@ class BenchmarkRunner:
                         evaluator=evaluator_name,
                         passed=False,
                         score=0.0,
-                        reason=str(exc),
+                        reason=type(exc).__name__,
                     )
                 )
         return evals

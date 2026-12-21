@@ -1,341 +1,54 @@
-# QuantMind — Quant Research & Career AI Copilot
+# QuantMind
 
-> An AI copilot for quant researchers and AI engineer job seekers: search research papers, explain quant concepts, generate backtesting code, plan research roadmaps, remember user preferences, and assist with quant/AI job applications.
->
-> **Status**: Phase 2 complete (SP3 achieved) · Phase 3 starting
+QuantMind currently provides local research chat, hybrid paper retrieval, research planning and display-only Python examples. Legacy interview and application tools remain pending a separate retirement review. The future trading platform is described in [Architecture](docs/ARCHITECTURE.md) and the [roadmap](docs/ROADMAP.md).
 
----
+**No generated code runs.** Confirming a strategy description requests a text example. The answer has no verified performance, execution result or financial validation. Do not run arbitrary output. The legacy subprocess helper is only for trusted fixed test fixtures and provides no security boundary. There is no broker or trading service.
 
-## What is QuantMind?
+## Local setup
 
-QuantMind is a multi-subgraph LangGraph agent that combines **hybrid RAG** (sparse + dense vector search), **code generation + sandbox verification**, and **job application tracking** into a single copilot. It targets two personas:
+Use CPython 3.12 from the repository root. The lock contains exact constraints for the tested macOS environment. Platform-specific dependencies may differ on Linux.
 
-- **Quant researchers** who need to search papers, understand concepts, and prototype backtesting code.
-- **AI/quant job seekers** who need interview prep, application tracking, and career planning.
-
-### User Scenarios (10 scenarios, 120-question benchmark)
-
-| # | Scenario | Description |
-|---|----------|-------------|
-| S1 | Paper Search | Search for quant research papers by topic, author, or methodology |
-| S2 | Concept Explanation | Explain quant concepts (e.g., Black-Scholes, Kalman filters, factor models) |
-| S3 | Code Generation | Generate backtesting / data pipeline code with sandbox execution and HITL review |
-| S4 | Research Planning | Break a research idea into a phased plan with milestones |
-| S5 | Interview Prep | Generate technical quant/AI interview questions with answers |
-| S6 | Job Tracking | Log applications, track status, and manage follow-ups |
-| S7 | Paper Summarization | Summarize key findings from uploaded or searched papers |
-| S8 | User Memory | Remember user preferences, background, and past interactions across sessions |
-| S9 | Market Data | Fetch and analyze market data (price, fundamentals, options) |
-| S10 | Resume Feedback | Provide feedback on quant resumes and cover letters |
-
----
-
-## Features
-
-### Core Capabilities
-
-- **Hybrid RAG Pipeline** — Sparse (BM25 via Qdrant) + Dense (fastembed `BAAI/bge-small-en-v1.5`) vector search with reciprocal rank fusion for paper retrieval.
-- **CodeGen + Sandbox** — LLM generates backtesting code, which runs in an isolated Docker sandbox. Human-in-the-loop interrupt gate lets users review code before execution.
-- **Multi-Subgraph Architecture** — Research subgraph and CodeGen subgraph are composed in a parent LangGraph `StateGraph`, each with its own tool set and routing logic.
-- **Three-Tier Persistence** — LangGraph Checkpointer (SQLite) for conversation state, LangGraph Store for cross-conversation memory, and PostgreSQL for structured data (job applications, notes, ingestion logs).
-- **Human-in-the-Loop (HITL)** — `interrupt()` before sandbox code execution; user can approve, reject, or modify generated code via the FastAPI resume endpoint.
-- **LLMOps with LangSmith** — Full tracing of every tool call, LLM invocation, and subgraph transition. Supports offline evaluation against the benchmark dataset.
-- **8 Tools (T1–T8)** — `search_papers`, `fetch_paper_details`, `explain_concept`, `generate_backtest_code`, `create_research_plan`, `generate_interview_questions`, `track_application`, `update_user_memory`.
-- **Long-Term Memory** — `UserMemoryStore` persists user profiles, research interests, and interaction history across sessions using LangGraph's `Store` API.
-
----
-
-## Tech Stack
-
-| Component | Technology | Role |
-|-----------|-----------|------|
-| Agent Framework | LangGraph 1.2+ | Multi-subgraph orchestration, state management, HITL interrupts |
-| LLM (fast) | DeepSeek V3 (`deepseek-chat`) | Tool calling, paper summarization, code generation |
-| LLM (strong) | DeepSeek R1 (`deepseek-reasoner`) | Complex reasoning, research planning |
-| Embeddings | fastembed (`BAAI/bge-small-en-v1.5`) | Dense vector embeddings (384-dim) |
-| Vector DB | Qdrant 1.18 | Hybrid sparse + dense search with RRF fusion |
-| API Server | FastAPI | `/chat`, `/interrupt`, `/resume` endpoints |
-| Sandbox | Docker (subprocess) | Isolated code execution for generated backtesting scripts |
-| Structured DB | PostgreSQL | Job applications, notes, ingestion logs |
-| Tracing | LangSmith | LLMOps tracing, evaluation, and debugging |
-| Data Ingestion | `arxiv` + PyMuPDF + tiktoken | Paper fetching, PDF parsing, and token-aware chunking |
-
----
-
-## Architecture
-
-### Subgraph Architecture
-
-```text
-                    ┌──────────────────────────┐
-                    │     Parent Graph          │
-                    │  (router + state merge)   │
-                    └──────────┬───────────────┘
-                               │
-               ┌───────────────┴───────────────┐
-               │                               │
-   ┌───────────▼───────────┐   ┌───────────────▼──────────┐
-   │   Research Subgraph   │   │    CodeGen Subgraph       │
-   │                       │   │                           │
-   │  T1: search_papers    │   │  T4: generate_backtest_code│
-   │  T2: fetch_details    │   │  Sandbox: execute + verify  │
-   │  T3: explain_concept  │   │  HITL: interrupt() gate    │
-   │  T5: create_plan      │   │  Resume: approve/modify    │
-   │  T6: interview_qs     │   │                           │
-   │  T7: track_application│   │                           │
-   │  T8: update_memory    │   │                           │
-   └───────────────────────┘   └───────────────────────────┘
-```
-
-### Hybrid RAG Pipeline
-
-```text
-User Query
-    │
-    ├──► Sparse Embedding (BM25 via Qdrant)
-    │
-    ├──► Dense Embedding (fastembed BAAI/bge-small-en-v1.5)
-    │
-    └──► Qdrant Hybrid Search (Reciprocal Rank Fusion)
-            │
-            ▼
-       Ranked Paper Chunks + Metadata
-            │
-            ▼
-       LLM Response (with citations)
-```
-
-### Three-Tier Persistence
-
-| Tier | Backend | Content | Lifecycle |
-|------|---------|---------|-----------|
-| Checkpointer | SQLite (`langgraph-checkpoint-sqlite`) | Per-conversation graph state | Per session |
-| Store | LangGraph `Store` (SQLite-backed) | Cross-conversation user memory | Persistent |
-| Structured | PostgreSQL | Job applications, notes, ingestion logs | Persistent |
-
----
-
-## Quick Start
-
-### Prerequisites
-
-- Python 3.11+
-- Docker (for Qdrant, PostgreSQL, and sandbox)
-- DeepSeek API key ([platform.deepseek.com](https://platform.deepseek.com))
-- LangSmith API key (optional, for tracing — [smith.langchain.com](https://smith.langchain.com))
-
-### Setup
-
-```bash
-# 1. Clone the repo
-git clone https://github.com/YOUR_USERNAME/quantmind.git
-cd quantmind
-
-# 2. Create and activate virtual environment
-python -m venv .venv
+```sh
+python3.12 -m venv .venv
 source .venv/bin/activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
-pip install -r requirements-dev.txt   # dev tools + testing
-
-# 4. Configure environment
-cp .env.example .env
-# Edit .env with your DEEPSEEK_API_KEY and (optionally) LANGSMITH_API_KEY
-
-# 5. Start infrastructure (Qdrant + PostgreSQL via Docker)
-# Run Qdrant:
-docker run -d --name qdrant -p 6333:6333 qdrant/qdrant:latest
-# Run PostgreSQL:
-docker run -d --name quantmind-postgres \
-  -e POSTGRES_USER=quantmind -e POSTGRES_PASSWORD=quantmind \
-  -e POSTGRES_DB=quantmind -p 5432:5432 postgres:16
-
-# 6. Ingest sample papers (optional)
-python -m src.ingestion.pipeline --source data/sample_papers/
-
-# 7. Run the demo
-python scripts/run_research_demo.py
+python -m pip install -c requirements.lock -r requirements-dev.txt
+python -m pip check
+cp -n .env.example .env
 ```
 
-### Run the API Server
+For runtime only substitute requirements.txt. Protect .env with owner-only permissions. Set QUANTMIND_LOCAL_TOKEN to a fresh 64-character random hexadecimal value in a password manager. Use the same private value for both local processes. QUANTMIND_LOCAL_USER defaults to default-user. Set DEEPSEEK_API_KEY and check DEEPSEEK_BASE_URL and model names before requesting model responses. Leave provider secrets empty during offline testing.
 
-```bash
-uvicorn src.api.main:app --reload --port 8000
+```sh
+python -m uvicorn src.api.main:app --host 127.0.0.1 --port 8000 --workers 1 --no-access-log
+# From a second activated shell at the same repository root
+python -m streamlit run src/ui/streamlit_app.py --server.address 127.0.0.1
 ```
 
-Endpoints:
+Open [the UI](http://127.0.0.1:8501) or check [API metadata](http://127.0.0.1:8000/openapi.json). Startup needs no model weights. Retrieval requires a running Qdrant, a populated papers collection and compatible dense and sparse models. First use may download models. PostgreSQL is for existing SQL features. SQLite handles local checkpoints. Docker Compose can start the supporting services with `docker compose up -d qdrant postgres` after configuration. To run the packaged API instead of the host API use `docker compose up --build api`. Use only a trusted personal machine. Docker startup was not verified in Phase 0.
 
-- `POST /chat` — Send a message, receive streaming or complete response
-- `GET /interrupts` — List pending HITL interrupts
-- `POST /resume` — Resume a paused graph execution
+## Access and storage
 
-### Run Tests
+- Use one trusted OS account and one API worker. Never publish the UI, databases or API to a LAN, public interface or shared proxy. The UI holds the local credential server-side. Anyone with UI access can act as the owner.
+- Both POST routes require an Authorization header containing Bearer and the local token. Use a fresh UUID per thread. /chat takes user_id matching the configured owner, thread_id and message. /resume takes thread_id, the pending interrupt_id and edited_spec. A caller ID alone grants no authority. A stale or mismatched resume returns 409. Resume pending work or start a new conversation.
+- SQLite stores unencrypted messages and checkpoints at QUANTMIND_CHECKPOINTS or quantmind_dev.sqlite. Protect files, model caches, database volumes and reports. Rotating the token or changing owners makes old thread namespaces inaccessible. Legacy threads are intentionally separate. Back up the file and original secret securely before rotation. No automatic migration occurs.
+- A supplied memory store takes precedence. Without one, profiles, bookmarks and plans use process memory and disappear on restart. Read failures surface as errors. SQL notes and applications remain separate.
 
-```bash
-# All tests
-pytest tests/ -v
+## Privacy and evaluation
 
-# Unit tests only
-pytest tests/unit/ -v
+Model requests send message content and possibly retrieved passages to the configured provider. Use synthetic content unless authorised. External traces and web search default off. QUANTMIND_EXPORT_TRACES=true enables LangSmith after configuration of its key, project and endpoint. Legacy tracing flags alone do not opt the app in. QUANTMIND_WEB_SEARCH=true permits sending search terms to DuckDuckGo during initial retrieval and fallback. Restart after changes.
 
-# Specific test file
-pytest tests/unit/test_tools.py -v
+`python scripts/run_eval.py --limit 1` uses model services and can incur costs. Each run has an in-memory checkpoint database and unique output names by default. Reports may contain responses. The code evaluator checks syntax only. Auto-resume generates text without execution. Legacy benchmark expectations involving sandbox output are historical.
+
+## Verification
+
+```sh
+python -m pytest -q --ignore=tests/unit/test_embedding.py -rs
+python -m pytest -q tests/unit/test_phase0.py
 ```
 
----
+Run without provider keys for offline tests. The full suite also requests FastEmbed weights. Three parser tests require real model credentials. The fixed Backtrader test runs only when that optional library already exists. No backtest framework is required.
 
-## Project Structure
-
-```text
-quant-project/
-├── README.md
-├── .env.example                    # Environment variable template
-├── requirements.txt                # Production dependencies
-├── requirements-dev.txt            # Dev dependencies
-│
-├── src/
-│   ├── agents/
-│   │   ├── research_agent.py       # Research subgraph (T1-T3, T5-T8)
-│   │   ├── codegen_agent.py        # CodeGen subgraph (T4 + sandbox + HITL)
-│   │   └── state.py                # Shared TypedDict state
-│   ├── tools/
-│   │   ├── search_papers.py        # T1: Hybrid RAG paper search
-│   │   ├── fetch_paper_details.py  # T2: arXiv metadata + PDF
-│   │   ├── explain_concept.py      # T3: Concept explanation
-│   │   ├── generate_backtest_code.py # T4: Backtesting code generation
-│   │   ├── create_research_plan.py # T5: Research roadmapping
-│   │   ├── generate_interview_questions.py # T6: Interview Q&A
-│   │   ├── track_application.py    # T7: Job application CRUD
-│   │   ├── update_user_memory.py   # T8: Long-term memory persistence
-│   │   ├── _helpers.py             # Shared tool utilities
-│   │   └── types.py                # Tool Pydantic models
-│   ├── vector_store/
-│   │   ├── qdrant_client_wrapper.py # Qdrant sparse + dense search
-│   │   ├── mock_vector_store.py     # In-memory mock for testing
-│   │   └── types.py                 # Vector store types
-│   ├── ingestion/
-│   │   ├── arxiv_fetcher.py        # ArXiv API + PDF download
-│   │   ├── pdf_parser.py           # PyMuPDF extraction
-│   │   ├── chunker.py              # Token-aware text chunking
-│   │   └── pipeline.py             # End-to-end ingestion pipeline
-│   ├── sandbox/
-│   │   └── sandbox_runner.py       # Docker sandbox for code execution
-│   ├── memory/
-│   │   └── user_memory.py          # LangGraph Store-based user memory
-│   ├── config/
-│   │   └── llm_client.py           # DeepSeek client (OpenAI-compatible)
-│   ├── db/
-│   │   ├── models.py               # SQLAlchemy ORM models
-│   │   ├── base.py                  # Session + engine
-│   │   ├── application_repo.py     # Job application repository
-│   │   ├── notes_repo.py           # Notes repository
-│   │   ├── ingestion_log_repo.py   # Ingestion log repository
-│   │   └── exceptions.py           # Custom DB exceptions
-│   ├── api/
-│   │   ├── main.py                 # FastAPI app + routes
-│   │   └── models.py               # Request/response Pydantic models
-│   ├── eval/                        # Evaluation framework (placeholder)
-│   └── ui/                          # Streamlit UI (placeholder)
-│
-├── tests/
-│   ├── conftest.py                  # Shared fixtures (LLM mock, Qdrant mock, etc.)
-│   └── unit/
-│       ├── test_tools.py            # Tool execution tests (T1-T8)
-│       ├── test_codegen_agent.py    # CodeGen subgraph + HITL tests
-│       ├── test_vector_store.py     # Vector store unit tests
-│       ├── test_sandbox.py          # Sandbox runner tests
-│       ├── test_db.py               # Repository + model tests
-│       ├── test_memory.py           # UserMemoryStore tests
-│       └── test_api.py              # FastAPI endpoint tests
-│
-├── spikes/                          # Validated technology spikes
-│   ├── spike1_langgraph.py          # LangGraph subgraph + tool calling
-│   ├── spike2_qdrant_hybrid.py      # Qdrant sparse + dense hybrid search
-│   ├── spike3_langsmith.py          # LangSmith tracing + eval
-│   └── spike4_sandbox.py            # Docker sandbox + subprocess
-│
-├── scripts/
-│   ├── generate_benchmark_v1.py     # Benchmark dataset generator
-│   └── run_research_demo.py         # Interactive research demo
-│
-├── data/
-│   ├── benchmark/
-│   │   ├── benchmark_v1.jsonl       # 120-question evaluation dataset
-│   │   └── README.md                # Benchmark documentation
-│   ├── concepts/
-│   │   └── quant_concepts.yaml      # Quant concept taxonomy
-│   └── sample/
-│       └── spy_daily.csv            # Sample market data (SPY)
-│
-└── doc/                             # Technical documentation (Chinese)
-    ├── 技术实施方案.md               # Architecture + phase plan
-    ├── AI协作分工方案.md             # Workflow + division of labor
-    ├── 模块接口契约.md               # Module interface contracts
-    ├── 技术预研计划.md               # Spike plan
-    └── 渐进性开发记录.md             # Progressive development log
-```
-
----
-
-## Development Guide
-
-### Code Conventions
-
-- **Python 3.11+** with type hints throughout (`TypedDict`, `Annotated`, `Pydantic`)
-- **Line length**: 100 characters
-- **Docstrings**: Google-style for public functions and classes
-- **Imports**: stdlib → third-party → first-party, alphabetized within each group
-- **Environment**: All configuration via `os.environ` + `.env` file; no hardcoded credentials
-
-### Key Patterns
-
-1. **Tool decorator** (`@tool` from LangChain) — All T1-T8 tools are decorated LangChain tools with typed input schemas.
-2. **Subgraph pattern** — Research and CodeGen are separate `StateGraph` instances that the parent graph routes to based on `router_output`.
-3. **HITL with `interrupt()`** — CodeGen calls `interrupt()` after code generation, persisting state to the checkpointer. The API `/resume` endpoint accepts a `Command` with `Resume` to continue.
-4. **Mock-first testing** — All external services (LLM, Qdrant, PostgreSQL, Docker) have mock implementations in `conftest.py` fixtures.
-5. **Repository pattern** — DB access goes through repository classes (`ApplicationRepo`, `NotesRepo`, `IngestionLogRepo`), not raw SQL.
-
-### Testing
-
-- 21 passing unit tests across 8 test files
-- **Mock strategy**: `unittest.mock` for LLM/Qdrant/DB; real FastAPI `TestClient` for API tests
-- Run with `pytest tests/ -v` (all tests pass)
-- Contract tests (TBD) in `tests/contract/` for cross-module integration
-
----
-
-## Current Status
-
-**Phase 2 complete (SP3 achieved)** — All core features implemented and tested:
-
-| Deliverable | Status |
-|-------------|--------|
-| Research subgraph with 7 tools (T1-T3, T5-T8) | Done |
-| CodeGen subgraph with T4 + sandbox + HITL | Done |
-| Qdrant hybrid search (sparse + dense) | Done |
-| Three-tier persistence (Checkpointer + Store + PostgreSQL) | Done |
-| FastAPI endpoints (`/chat`, `/interrupts`, `/resume`) | Done |
-| 120-question benchmark dataset | Done |
-| 21 passing unit tests (8 test files) | Done |
-| 4 validated spikes (LangGraph, Qdrant, LangSmith, Sandbox) | Done |
-
-**Phase 3 (starting)** — UI, evaluation pipeline, and production hardening.
-
----
-
-## Roadmap
-
-| Phase | Focus | Key Deliverables |
-|-------|-------|-----------------|
-| Phase 0 (done) | Planning | Proposal, architecture design, interface contracts |
-| Phase 1 (done) | Foundation | Project structure, config, LLM client, tool skeleton |
-| Phase 2 (done) | Core Features | All 8 tools, subgraphs, HITL, hybrid RAG, persistence, tests |
-| Phase 3 (next) | UI + Eval | Streamlit UI, automated evaluation pipeline, benchmark scoring |
-| Phase 4 | Production | Caching, rate limiting, monitoring, Docker Compose polish |
-| Phase 5 | Advanced | Multi-user auth, real-time streaming, model fine-tuning |
-
----
+Database tests ignore POSTGRES_URL. Only set QUANTMIND_TEST_DATABASE_URL for a dedicated disposable PostgreSQL instance with host 127.0.0.1, database and role both quantmind_test, no query options, and temporary-table rights. Never point tests at application data. The fixture checks actual database and role, uses transaction-local temporary tables, then rolls back. See [Phase 0 results](docs/reports/PHASE_0_REPORT.md) for exact verification and limitations.
 
 ## License
 

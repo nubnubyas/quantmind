@@ -275,7 +275,7 @@ def pipeline(
                 "Ingested %s: %d chunks", meta.paper_id, len(text_chunks)
             )
         except Exception as exc:  # noqa: BLE001
-            logger.error("Failed to ingest %s: %s", paper_id, exc)
+            logger.error("Failed to ingest %s: %s", paper_id, type(exc).__name__)
 
     return all_chunks
 
@@ -332,7 +332,7 @@ def recreate_collections(vector_store: VectorStore) -> None:
                 client.delete_collection(collection)
                 print(f"Deleted collection: {collection}")
         except Exception as exc:  # noqa: BLE001
-            print(f"Skip delete {collection}: {exc}")
+            print(f"Skip delete {collection}: {type(exc).__name__}")
     vector_store._collections_ready.clear()
 
 
@@ -356,10 +356,10 @@ def main() -> None:
     if not records:
         raise SystemExit("No chunks produced; check arXiv fetch errors above.")
     result = upsert_chunks(store, records)
-    print(f"Upserted {result.upserted_count} points, errors: {result.errors}")
+    print(f"Upserted {result.upserted_count} points, error count: {len(result.errors)}")
     hits = store.search("Fama-French factor model", "papers")
     if hits:
-        print(f"Top hit fusion_score={hits[0].fusion_score:.4f}: {hits[0].text[:80]}...")
+        print(f"Top hit fusion_score={hits[0].fusion_score:.4f}")
     else:
         print("No search hits (unexpected after upsert).")
 

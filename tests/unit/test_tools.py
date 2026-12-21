@@ -6,10 +6,9 @@ from unittest.mock import MagicMock
 
 import pytest
 from langgraph.store.memory import InMemoryStore
-from sqlalchemy import text
 
 from src.config.llm_client import LLMResult
-from src.db import ApplicationRepo, create_all, get_session
+from src.db import ApplicationRepo
 from src.memory import UserMemory
 from src.tools import (
     ToolResult,
@@ -24,22 +23,6 @@ from src.tools import (
 )
 from src.vector_store.mock_vector_store import MockVectorStore
 from src.vector_store.types import RetrievalSpec, SearchResult
-
-
-@pytest.fixture(scope="module")
-def setup_db(requires_db):
-    """Create all tables once per module. Skipped when PostgreSQL unreachable."""
-    create_all()
-    yield
-
-
-@pytest.fixture
-def db_session(setup_db):
-    with get_session() as session:
-        yield session
-        session.execute(text("DELETE FROM research_notes"))
-        session.execute(text("DELETE FROM applications"))
-        session.execute(text("DELETE FROM ingestion_log"))
 
 
 @pytest.fixture

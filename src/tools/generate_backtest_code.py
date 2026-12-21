@@ -16,8 +16,8 @@ _DATA_SOURCE_RULES = (
     "Parse Date column with pd.to_datetime and set as index.\n"
     "3. For backtrader: use bt.feeds.PandasData(dataname=dataframe). "
     "For vectorbt: use the Close price series directly.\n"
-    "4. Include a cerebro.run() call and print final portfolio value.\n"
-    "5. Code must run in a restricted sandbox with no internet access.\n"
+    "4. For Backtrader only, include a cerebro.run() call and print final portfolio value.\n"
+    "5. Produce an offline example for inspection only.\n"
     "6. Output ONLY the Python code block, no explanation text."
 )
 
@@ -73,7 +73,7 @@ def generate_backtest_code(
             ]
         )
     except Exception as exc:  # noqa: BLE001
-        return fail(TOOL_NAME, str(exc), "LLM_ERROR", retryable=True)
+        return fail(TOOL_NAME, type(exc).__name__, "LLM_ERROR", retryable=True)
 
     code = result.text.strip()
     if code.startswith("```"):

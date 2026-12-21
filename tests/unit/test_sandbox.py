@@ -68,6 +68,7 @@ def test_forbidden_import(runner):
 
 
 def test_backtrader_execution(runner):
+    pytest.importorskip("backtrader", reason="Optional fixed-script comparison only")
     result = runner.run(BACKTRADER_SAMPLE_CODE, sample_data_path="/tmp/data.csv", timeout_s=30)
 
     assert result.success is True

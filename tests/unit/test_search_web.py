@@ -2,10 +2,17 @@
 
 from __future__ import annotations
 
+import pytest
+
 from unittest.mock import MagicMock, patch
 
 from src.tools.search_web import search_web
 from src.tools.types import ToolResult
+
+
+@pytest.fixture(autouse=True)
+def enable_mock_web(monkeypatch):
+    monkeypatch.setenv("QUANTMIND_WEB_SEARCH", "true")
 
 
 @patch("duckduckgo_search.DDGS")

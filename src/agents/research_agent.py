@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Literal
 
+from langgraph.types import Overwrite
 from langgraph.graph import END, START, StateGraph
 from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel, Field
@@ -100,7 +101,6 @@ def compile_research_subgraph(
     checkpointer=None,
 ) -> CompiledStateGraph:
     """Build and compile the Research subgraph on AgentState."""
-    depth_expanded = False
 
     def parse_query(state: AgentState) -> dict:
         user_text = last_user_text(state)
@@ -124,13 +124,13 @@ def compile_research_subgraph(
             "doc_type": raw.get("doc_type"),
             "time_range": raw.get("time_range"),
         }
-        return {"query_intent": query_intent}
+        return {"query_intent": query_intent, "depth_expanded": False,
+                "retry_counts": Overwrite({}), "citations": []}
 
     def hybrid_search(state: AgentState) -> dict:
-        nonlocal depth_expanded
         query = _query_text(state)
-        top_k = 10 if depth_expanded else 5
-        prefetch_k = 40 if depth_expanded else 20
+        top_k = 10 if state.get("depth_expanded") else 5
+        prefetch_k = 40 if state.get("depth_expanded") else 20
         spec = RetrievalSpec(mode="hybrid", top_k=top_k, prefetch_k=prefetch_k)
         qdrant_results = vector_store.search(query, "papers", spec)
 
@@ -223,11 +223,10 @@ def compile_research_subgraph(
     def route_after_depth(
         state: AgentState,
     ) -> Literal["fetch_more", "synthesize_answer"]:
-        nonlocal depth_expanded
         retrieved = state.get("retrieved") or []
         if not retrieved:
             return "fetch_more"
-        if depth_expanded:
+        if state.get("depth_expanded"):
             return "synthesize_answer"
         top_score = retrieved[0].fusion_score
         if len(retrieved) < 3 or top_score < DEPTH_SCORE_THRESHOLD:
@@ -235,10 +234,8 @@ def compile_research_subgraph(
         return "synthesize_answer"
 
     def fetch_more(state: AgentState) -> dict:
-        nonlocal depth_expanded
         del state
-        depth_expanded = True
-        return {}
+        return {"depth_expanded": True}
 
     def synthesize_answer(state: AgentState) -> dict:
         user_text = last_user_text(state)
