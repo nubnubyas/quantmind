@@ -4,7 +4,20 @@ QuantMind currently provides local research chat, hybrid paper retrieval, resear
 
 **No generated code runs.** Confirming a strategy description requests a text example. The answer has no verified performance, execution result or financial validation. Do not run arbitrary output. The legacy subprocess helper is only for trusted fixed test fixtures and provides no security boundary. There is no broker or trading service.
 
-## Local setup
+## Phase 1 · Offline synthetic research
+
+The standalone reference simulator runs only trusted rules on local synthetic data. It needs CPython 3.12 and PyArrow. It has no assistant or service dependencies. In a separate environment with the pinned dependencies already installed, run from the repository root. For offline installation use a populated wheel directory with `python -m pip install --no-index --find-links /path/to/wheels -r requirements-research-dev.txt`. Runtime alone uses requirements-research.txt.
+
+```sh
+python -m pytest -q research_tests
+python -m quantmind_research run --config fixtures/research/accounting.json --out runs/accounting
+python -m quantmind_research verify runs/accounting
+python -m quantmind_research verify examples/research/accounting
+```
+
+Choose a fresh output directory each time. The accounting case finishes with $994, including $2 in fees. The CLI also accepts the ETF and spot configurations in [fixtures](fixtures/research/). See the [Phase 1 report](docs/reports/PHASE_1_REPORT.md) for conventions, test evidence and limits. These synthetic results establish no trading advantage.
+
+## Assistant setup
 
 Use CPython 3.12 from the repository root. The lock contains exact constraints for the tested macOS environment. Platform-specific dependencies may differ on Linux.
 
