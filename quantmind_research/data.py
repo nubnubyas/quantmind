@@ -1,10 +1,11 @@
-"""Local v1 snapshot contract. All prices are raw, UTC timestamps canonical."""
-from datetime import datetime, timedelta
+"""Local synthetic snapshot contract. All prices are raw, UTC timestamps canonical."""
+from datetime import date, datetime, timedelta
 from decimal import Context, Decimal as D, localcontext
 from hashlib import sha256
 import json
 import re
 
+from .ledger import Dividend
 from .simulation import Bar
 
 
@@ -48,8 +49,8 @@ def validate(snapshot):
 
 def _validate(snapshot):
     keys(snapshot, "schema source instrument sessions bars actions")
-    require(snapshot["schema"] == "bars-v1" and snapshot["source"] == "synthetic",
-            "Only synthetic bars-v1 supported")
+    require(snapshot["schema"] in ("bars-v1", "bars-v2") and snapshot["source"] == "synthetic",
+            "Only synthetic bars-v1 or bars-v2 supported")
     ins = snapshot["instrument"]
     keys(ins, "id market currency timezone tick lot adjustment")
     require(ins["market"] in ("etf", "spot") and ins["currency"] == "USD"
@@ -58,10 +59,26 @@ def _validate(snapshot):
             "Invalid instrument or adjustment")
     tick, lot = number(ins["tick"]), number(ins["lot"])
     require(tick > 0 and lot > 0, "Invalid increments")
-    splits = {}
+    income = snapshot["schema"] == "bars-v2"
+    require(not income or ins["market"] == "etf", "Dividend schema requires ETF")
+    splits, dividends, ids = {}, {}, set()
     actions = snapshot["actions"]
     require(isinstance(actions, list) and len(actions) <= 8, "Invalid actions")
     for action in actions:
+        require(isinstance(action, dict), "Invalid action")
+        if income and action.get("type") == "dividend":
+            keys(action, "type id ex_date payable rate")
+            identifier, ex, payable = action["id"], action["ex_date"], action["payable"]
+            rate = number(action["rate"])
+            require(isinstance(identifier, str)
+                    and identifier.strip() and identifier not in ids and rate > 0,
+                    "Invalid dividend or duplicate ID")
+            require(all(isinstance(day, str) and date.fromisoformat(day).isoformat() == day
+                        for day in (ex, payable)) and ex <= payable and ex not in dividends,
+                    "Invalid or duplicate dividend date")
+            ids.add(identifier)
+            dividends[ex] = Dividend(identifier, ex, payable, rate)
+            continue
         keys(action, "type effective ratio")
         effective, ratio = timestamp(action["effective"]), number(action["ratio"])
         require(action["type"] == "split" and ins["market"] == "etf"
@@ -92,7 +109,10 @@ def _validate(snapshot):
         require(volume > 0, "No executable volume")
         require(0 < low <= min(first, last) <= max(first, last) <= high and
                 all(x % tick == 0 for x in (first, high, low, last)), "Invalid OHLC or tick")
-        bars.append(Bar(name, start, end, available, first, last, splits.pop(start, D(1))))
+        require(name not in dividends or start not in splits, "Ambiguous split and dividend")
+        bars.append(Bar(name, start, end, available, first, last, splits.pop(start, D(1)),
+                        dividends.pop(name, None), income))
+    require(not dividends, "Dividend ex-date must be a scheduled session")
     require(not splits, "Split must coincide with a scheduled open")
     return bars
 

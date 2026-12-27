@@ -1,0 +1,19 @@
+{
+  "schema": "research-v1",
+  "dataset": "dividends.json",
+  "dataset_sha256": "c1e80de395fcd7f723a7e7d22602976587dc22b52f252a6302527c7225bde943",
+  "rule": "sma3",
+  "version": "1",
+  "parameters": {
+    "units": "2"
+  },
+  "cash": "1000",
+  "fee": "1",
+  "slippage_bps": "0",
+  "timing": "strict_next_open",
+  "window": {
+    "first": "2025-11-26",
+    "last": "2025-12-03",
+    "warmup": 2
+  }
+}
