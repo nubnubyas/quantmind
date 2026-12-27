@@ -3,6 +3,8 @@ from bisect import bisect_right
 from dataclasses import dataclass
 from decimal import Decimal as D, Context, localcontext
 
+from .ledger import Dividend
+
 
 @dataclass(frozen=True)
 class Bar:
@@ -13,6 +15,8 @@ class Bar:
     first: D
     last: D
     split: D = D(1)
+    dividend: Dividend | None = None
+    income_schema: bool = False
 
 
 def simulate(bars, rule, account, *, lot=D(1), fee=D(1), slippage_bps=D(0), warmup=0):
@@ -24,6 +28,11 @@ def simulate(bars, rule, account, *, lot=D(1), fee=D(1), slippage_bps=D(0), warm
 
 def _events(bars, rule, account, lot, fee, slippage_bps, warmup):
     log = {key: [] for key in ("decisions", "orders", "fills", "ledger")}
+    with_income = bars[0].income_schema
+    if any(b.income_schema != with_income or (b.dividend and not with_income) for b in bars):
+        raise ValueError("Inconsistent dividend schema")
+    if with_income:
+        log["distributions"] = []
     history = []
     openings = [b.opening for b in bars]
     factor = D(1)
@@ -35,6 +44,12 @@ def _events(bars, rule, account, lot, fee, slippage_bps, warmup):
         nonlocal sequence
         sequence += 1
         log[table].append(dict(event_id=sequence, time=time, **fields))
+
+    def mark(event, time, price):
+        row = account.mark(price)
+        if with_income:
+            row["outstanding"] = account.outstanding
+        emit("ledger", time, event=event, **row)
 
     def status(order, time, state, reason=""):
         emit("orders", time, **order, status=state, reason=reason)
@@ -48,8 +63,15 @@ def _events(bars, rule, account, lot, fee, slippage_bps, warmup):
         bar = bars[i]
         if priority == 0:
             if i >= warmup:
-                emit("ledger", time, event="close", **account.mark(bar.last))
+                mark("close", time, bar.last)
         elif priority == 1:
+            if with_income and i >= warmup:
+                for claim, state in account.distributions(bar.session, bar.dividend):
+                    action = claim.action
+                    emit("distributions", time, action_id=action.action_id, status=state,
+                         ex_date=action.ex_date, payable=action.payable, rate=action.rate,
+                         units=claim.units, amount=claim.amount, cash=account.cash,
+                         outstanding=account.outstanding)
             if bar.split != 1:
                 history = [price / bar.split for price in history]
                 if i > warmup:
@@ -59,7 +81,7 @@ def _events(bars, rule, account, lot, fee, slippage_bps, warmup):
                     if units % lot or target % lot:
                         raise ValueError("Split requires unsupported fractional residual")
                     account.units = units
-                    emit("ledger", time, event="split", **account.mark(bars[i-1].last / bar.split))
+                    mark("split", time, bar.first if with_income else bars[i-1].last / bar.split)
                     if pending:
                         pending = dict(pending, target=target)
                         status(pending, time, "adjusted", "split")
@@ -72,7 +94,7 @@ def _events(bars, rule, account, lot, fee, slippage_bps, warmup):
                 continue
             status(order, time, "filled")
             emit("fills", time, **order, **fill)
-            emit("ledger", time, event="fill", **account.mark(bar.first))
+            mark("fill", time, bar.first)
         else:
             # A delayed pre-split close can be published after the next open.
             price = bar.last

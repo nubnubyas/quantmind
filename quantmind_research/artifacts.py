@@ -21,6 +21,13 @@ COLUMNS = {
 }
 
 
+def columns(income):
+    if not income:
+        return COLUMNS
+    return dict(COLUMNS, ledger=COLUMNS["ledger"] + " outstanding",
+                distributions="event_id time action_id status ex_date payable rate units amount cash outstanding")
+
+
 def scalar(x):
     if isinstance(x, D):
         value = format(x, "f")
@@ -85,14 +92,15 @@ def run(config_path, out):
     for name, content in [("config.json", raw), ("snapshot.json", snapshot),
                           ("summary.json", encode(summary))]:
         (out / name).write_bytes(content)
-    for key, columns in COLUMNS.items():
+    income = "distributions" in log
+    for key, fields in columns(income).items():
         schema = pa.schema([(k, pa.int64() if k in ("event_id", "order_id") else pa.string())
-                            for k in columns.split()])
+                            for k in fields.split()])
         rows = parse(encode(log[key]))
         require(all(set(row) == set(schema.names) for row in rows), "Output schema mismatch")
         pq.write_table(pa.Table.from_pylist(rows, schema=schema), out / (key + ".parquet"),
                        compression="NONE")
-    manifest = dict(schema="run-v1", source_sha256=source(), environment=environment(),
+    manifest = dict(schema="run-v2" if income else "run-v1", source_sha256=source(), environment=environment(),
                     canonical_sha256=digest(encode([log, summary])),
                     files={p.name: digest(p.read_bytes()) for p in out.iterdir()})
     (out / "manifest.json").write_bytes(encode(manifest))
@@ -102,8 +110,9 @@ def run(config_path, out):
 def verify(directory):
     out = local(directory)
     manifest = parse((out / "manifest.json").read_bytes())
-    names = {"config.json", "snapshot.json", "summary.json"} | {k+".parquet" for k in COLUMNS}
-    require(manifest["schema"] == "run-v1" and set(manifest["files"]) == names and
+    tables = columns(manifest["schema"] == "run-v2")
+    names = {"config.json", "snapshot.json", "summary.json"} | {k+".parquet" for k in tables}
+    require(manifest["schema"] in ("run-v1", "run-v2") and set(manifest["files"]) == names and
             {p.name for p in out.iterdir()} == names | {"manifest.json"}, "Invalid artifact set")
     for name in sorted(names):
         path = out / name
@@ -111,7 +120,7 @@ def verify(directory):
                 f"Hash mismatch: {name}")
     require(manifest["source_sha256"] == source(), "Research source changed")
     log, summary = calculate((out / "config.json").read_bytes(), (out / "snapshot.json").read_bytes())
-    stored = {key: pq.ParquetFile(out / (key+".parquet")).read().to_pylist() for key in COLUMNS}
+    stored = {key: pq.ParquetFile(out / (key+".parquet")).read().to_pylist() for key in tables}
     expected = encode([log, summary])
     require(digest(expected) == manifest["canonical_sha256"] and
             expected == encode([stored, parse((out / "summary.json").read_bytes())]),
