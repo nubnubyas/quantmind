@@ -1,6 +1,6 @@
 # QuantMind 2.0 decision roadmap
 
-[Architecture v0.3](ARCHITECTURE.md) incorporates the [audit](audits/CODEBASE_AUDIT.md) and [technology review](audits/TECHNOLOGY_REVIEW.md). [Phase 0](reports/PHASE_0_REPORT.md) is merged. [Phase 1](reports/PHASE_1_REPORT.md) is complete for the synthetic slice only. [Phase 2A](reports/PHASE_2A_REPORT.md) is independently accepted and closed for synthetic verification. [Phase 2B.1](PHASE_2B_1_QUALIFICATION.md) covers provider research only. Acquisition remains blocked.
+[Architecture v0.3](ARCHITECTURE.md) incorporates the [audit](audits/CODEBASE_AUDIT.md) and [technology review](audits/TECHNOLOGY_REVIEW.md). [Phase 0](reports/PHASE_0_REPORT.md) is merged. [Phase 1](reports/PHASE_1_REPORT.md) is complete for the synthetic slice only. [Phase 2A](reports/PHASE_2A_REPORT.md) is independently accepted and closed for synthetic verification. [Phase 2B.1](PHASE_2B_1_QUALIFICATION.md) covers provider research only. Acquisition remains blocked. [QM-DAILY-001](QM_DAILY_001.md) is the active daily-first pilot.
 
 **First milestone** — Reproduce a daily ETF experiment with the assistant turned off. A reader should be able to explain every change in wealth. Start with a synthetic case and then a licensed snapshot. Use a spot pair as the second compatibility test before freezing the data model.
 
@@ -13,7 +13,8 @@
 | P1 synthetic complete | Pre-register one trend rule. Compare with buy-and-hold and cash under identical timing, walk-forward splits and cost stress. | Reproduce each fixed synthetic run from its config. Report drawdown, turnover and exposure. Defer statistical inference. Repeat on spot with venue-specific conventions. |
 | P2A accepted | Reconcile SMA and fractional spot independently. | 27 events and 26 summary values matched. All 82 tests passed. |
 | P2B.1 proposed | Qualify Singapore data rights and local isolation before any download. | Written evidence, verified controls, independent review and explicit authorization including free downloads. |
-| P2B–D deferred | Qualify permitted snapshots, then separately validate historical accounting and QM-HIST-001. | Follow the [historical proposal](PHASE_2_PROPOSAL.md) after approval. |
+| P2C synthetic review | [Test distributions and cutoff timing](reports/PHASE_2C_REPORT.md) independently of provider access. | Frozen accounting and replay evidence. |
+| P2B acquisition and P2D execution deferred | Qualify each permitted snapshot for QM-DAILY-001 at zero cost. | Require separate authority. [QM-HIST-001](PHASE_2_PROPOSAL.md) remains an unexecuted alternative. |
 | Later, separately approved | Add AI planning and evidence-based reporting. Evaluate one simulator challenger only if necessary. | Every numerical claim links to a run artifact. Unsupported claims are declined. Changing the model cannot change a frozen run. |
 | Later, after single-asset checks | Add multi-asset allocation, concentration limits, portfolio valuation and stress scenarios. | Shared cash reconciles under concurrent signals. Test missing quotes, correlated losses and drawdown breaches. |
 | P3 separately approved | Paper-only adapter behind a deterministic risk gate. | Simulate duplicate events, partial fills, reconnect, stale prices and emergency stop. Reconcile broker and internal records with no unresolved discrepancies. |
