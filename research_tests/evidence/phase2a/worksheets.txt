@@ -1,0 +1,38 @@
+Manual case sheets · 02eb048 · all stamps UTC in 2025. Previously published summaries known. No replay or table inspection for this pass before freeze. Source consulted for event layout. All publications coincide with closes. No actions or slippage. Cash starts 1000, flat. No expiry in either sheet because no outstanding order at cutoff.
+Rows in event ID order starting at 1 per sheet. L = event cash units mark equity cumulative fees. D = order session eligible target (observed = decision = timestamp). O = order status reason if any. F = order signed units price fee absolute notional. O/F inherit D fields by order. Summary order below.
+initial_cash final_cash final_equity terminal_units net_pnl total_return fees traded_notional turnover average_exposure max_drawdown fills closes
+
+ETF · Nov 24/25 at 21:00 warm 96,98. Each scored close compares triple latest to trailing sum. 300>294, 312>302, 306=306 (flat), 297<305. Skip Nov 27. Buy 2 at 103 costs 207 including fee. Sell 2 at 101 realizes 201 after fee. P&L 2×(101−103)−2. Exposure (208/1001+204/997)/4. Worst decline terminal 7/1001. Turnover (206+202)/1000.
+[etf-roll1-sma3]
+11262100 L close 1000 0 100 1000 0
+11262100 D 1 1126 11281430 2
+11262100 O 1 pending
+11281430 O 1 filled
+11281430 F 1 2 103 1 206
+11281430 L fill 793 2 103 999 1
+11281800 L close 793 2 104 1001 1
+11281800 D 2 1128 12011430 2
+11281800 O 2 cancelled already_at_target
+12012100 L close 793 2 102 997 1
+12012100 D 3 1201 12021430 0
+12012100 O 3 pending
+12021430 O 3 filled
+12021430 F 3 -2 101 1 202
+12021430 L fill 994 0 101 994 2
+12022100 L close 994 0 99 994 2
+12022100 D 4 1202 - 0
+12022100 O 4 cancelled already_at_target
+= 1000 994 994 0 -6 -0.006 2 408 0.408 0.103101512329 0.006993006993 2 4
+
+Spot · warm closes Nov 25/26 midnight 9600,9800. Visible additions 10000,10400,10200,9900. Hold only at third observation. Skip Nov 27 equal-time open 10300. Mark before Nov 28 opening fill. Buy 20 lots of 0.001 for 208 plus 1. Remaining 791 + 198. P&L 0.02×(9900−10400)−1. Exposure (204/995+198/989)/4. Maximum loss 11/1000. Turnover 208/1000.
+[spot-roll1-hold]
+11270000 L close 1000 0 10000 1000 0
+11270000 D 1 1126 11280000 0.02
+11270000 O 1 pending
+11280000 L close 1000 0 10400 1000 0
+11280000 O 1 filled
+11280000 F 1 0.02 10400 1 208
+11280000 L fill 791 0.02 10400 999 1
+11290000 L close 791 0.02 10200 995 1
+11300000 L close 791 0.02 9900 989 1
+= 1000 791 989 0.02 -11 -0.011 1 208 0.208 0.101306837524 0.011 1 4
